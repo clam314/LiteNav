@@ -1,8 +1,8 @@
 {
- "generatedAt": "2026-11-18T17:45:31+00:00",
- "source": "Nikke-db/Nikke-db.github.io@7d9c7b8666ba",
- "names": "Nikke-db/nikke-db-vue@3e3fb7e3acd5",
- "commit": "7d9c7b8666ba3356ae846e50178d43150af558aa",
+ "generatedAt": "2026-11-30T13:59:29+00:00",
+ "source": "Nikke-db/Nikke-db.github.io@5c5fcd4b2660",
+ "names": "Nikke-db/nikke-db-vue@a5134bdf3e53",
+ "commit": "5c5fcd4b2660794ea7dfde3ec2d2108a2deee087",
  "characters": [
   {
    "id": "nikke:c010",
@@ -452,6 +452,25 @@
      "cover": {
       "skeleton": "l2d/c023/cover/c023_cover_00.skel",
       "atlas": "l2d/c023/cover/c023_cover_00.atlas",
+      "runtime": "4.1"
+     }
+    },
+    {
+     "label": "怪盗忍者 圣夜潜行",
+     "outfit": "c023_01",
+     "idle": {
+      "skeleton": "l2d/c023_01/c023_01_00.skel",
+      "atlas": "l2d/c023_01/c023_01_00.atlas",
+      "runtime": "4.1"
+     },
+     "cutscene": {
+      "skeleton": "l2d/c023_01/aim/c023_01_aim_00.skel",
+      "atlas": "l2d/c023_01/aim/c023_01_aim_00.atlas",
+      "runtime": "4.1"
+     },
+     "cover": {
+      "skeleton": "l2d/c023_01/cover/c023_01_cover_00.skel",
+      "atlas": "l2d/c023_01/cover/c023_01_cover_00.atlas",
       "runtime": "4.1"
      }
     }
@@ -6677,7 +6696,16 @@
       "atlas": "l2d/c530/c530_00.atlas",
       "runtime": "4.1"
      },
-     "cutscene": null
+     "cutscene": {
+      "skeleton": "l2d/c530/aim/c530_aim_00.skel",
+      "atlas": "l2d/c530/aim/c530_aim_00.atlas",
+      "runtime": "4.1"
+     },
+     "cover": {
+      "skeleton": "l2d/c530/cover/c530_cover_00.skel",
+      "atlas": "l2d/c530/cover/c530_cover_00.atlas",
+      "runtime": "4.1"
+     }
     }
    ]
   },
