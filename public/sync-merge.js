@@ -122,7 +122,11 @@ export function mergeDocuments(base, local, remote, { preferLocal = false } = {}
       return true;
     });
 
-  const [settings, settingsClash] = mergeFields(base.settings, local.settings, remote.settings, preferLocal);
+  // Every build stores every setting it knows, so a setting a copy lacks
+  // comes from an older build or server that drops it (外观 on a server from
+  // before it): that copy left it alone, it did not remove it.
+  const knownSettings = (settings) => ({ ...base.settings, ...settings });
+  const [settings, settingsClash] = mergeFields(base.settings, knownSettings(local.settings), knownSettings(remote.settings), preferLocal);
   if (settingsClash) conflicts.push({ id: 'settings', kind: 'both-edited' });
 
   // A copy without preferences (an older server, a browser that never set

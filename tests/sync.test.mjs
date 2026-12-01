@@ -92,6 +92,19 @@ test('merge keeps edits made to different items on each side', () => {
   assert.deepEqual(conflicts, []);
 });
 
+test('a copy from an older build without a setting leaves it as it is', () => {
+  // 浅色 chosen here and synced; a server from before 外观 stores the copy without it.
+  const base = { ...emptyDocument(), settings: { timeout: 5, theme: 'light' } };
+  const local = structuredClone(base);
+  const remote = { ...structuredClone(base), settings: { timeout: 7 } };
+  const { document, conflicts } = mergeDocuments(base, local, remote);
+  assert.deepEqual(document.settings, { timeout: 7, theme: 'light' });
+  assert.deepEqual(conflicts, []);
+  // The same from this side, and a change made where the setting exists still wins.
+  assert.deepEqual(mergeDocuments(base, remote, local).document.settings, { timeout: 7, theme: 'light' });
+  assert.equal(mergeDocuments(base, { ...local, settings: { timeout: 5, theme: 'dark' } }, remote).document.settings.theme, 'dark');
+});
+
 test('merge resolves a field both sides changed by the newer edit, field by field', () => {
   const base = { ...emptyDocument(), categories: [{ id: 'ai', name: 'AI' }], links: [site('a', 'https://a.com')] };
   const local = structuredClone(base);
