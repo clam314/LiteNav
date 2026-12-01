@@ -42,10 +42,12 @@ AUTH_PAGE = (
 # Text files at least this large are sent gzip-compressed when the browser accepts it.
 GZIP_MIN_SIZE = 1024
 DEFAULT_SETTINGS = {"checkInterval": 60, "failureThreshold": 3, "timeout": 5, "openInNewTab": True, "showCompanionButton": True,
-                    "showRecent": True, "sortFavoritesByUse": False}
+                    "showRecent": True, "sortFavoritesByUse": False, "readLaterCleanup": True, "readLaterDays": 30}
 # 回收站: deleted sites and services, kept this long and no more than this many.
 TRASH_DAYS = 30
 TRASH_LIMIT = 200
+# 稍后读: pages kept to read later, no more than this many.
+READ_LATER_LIMIT = 300
 LOG = logging.getLogger("litenav")
 
 
@@ -208,8 +210,15 @@ def validate_state(value: object) -> dict:
         # 最近使用 on the home page, and 常用 ordered by how often each is opened.
         "showRecent": switch(supplied_settings.get("showRecent", True), "显示最近使用"),
         "sortFavoritesByUse": switch(supplied_settings.get("sortFavoritesByUse", False), "常用按使用频率排序"),
+        # 稍后读: pages added more than readLaterDays ago go, when cleanup is on.
+        "readLaterCleanup": switch(supplied_settings.get("readLaterCleanup", True), "稍后读自动清理"),
+        "readLaterDays": integer(supplied_settings.get("readLaterDays", 30), "稍后读保留天数", 1, 365),
     }
-    cleaned = {"categories": cleaned_categories, "links": cleaned_links, "settings": settings}
+    read_later = value.get("readLater")
+    # Always present, empty included, so sync can tell a server that keeps
+    # 稍后读 from an older one that does not.
+    cleaned = {"categories": cleaned_categories, "links": cleaned_links, "settings": settings,
+               "readLater": clean_read_later(read_later) if read_later is not None else []}
     # Companion preferences, kept here for the Chrome extension's 云同步; the
     # server version's own pages keep theirs in the browser.
     prefs = value.get("prefs")
@@ -249,6 +258,59 @@ def clean_trash(trash: object, link_ids: set) -> list:
         entries.append({"id": entry_id, "deletedAt": deleted_at, "link": link, **({"category": category} if category is not None else {})})
     entries.sort(key=lambda item: item["deletedAt"], reverse=True)
     return entries[:TRASH_LIMIT]
+
+
+def iso_stamp(value: object, label: str) -> str:
+    """An ISO 8601 time as utc_stamp writes it, so stamps from anywhere sort alike."""
+    text = text_field(value, label, 40)
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})", text):
+        raise APIError(label + "格式不正确")
+    try:
+        return utc_stamp(datetime.fromisoformat(text.replace("Z", "+00:00")))
+    except ValueError:
+        raise APIError(label + "格式不正确") from None
+
+
+def clean_read_later(items: object) -> list:
+    """稍后读 entries, newest first, each address once."""
+    if not isinstance(items, list):
+        raise APIError("稍后读格式不正确")
+    entries = []
+    for item in items:
+        if not isinstance(item, dict):
+            raise APIError("稍后读格式不正确")
+        entry_id = text_field(item.get("id"), "稍后读条目", 100)
+        if not entry_id:
+            raise APIError("稍后读格式不正确")
+        entry = {"id": entry_id, "url": normalize_url(item.get("url")), "title": text_field(item.get("title"), "稍后读标题", 300),
+                 "addedAt": iso_stamp(item.get("addedAt"), "加入时间")}
+        # The page's own icon is only a picture: one that is not a web address is dropped.
+        icon = text_field(item.get("icon"), "图标", 4096)
+        if icon.startswith(("http:", "https:")):
+            try:
+                entry["icon"] = normalize_url(icon)
+            except APIError:
+                pass
+        entries.append(entry)
+    entries.sort(key=lambda item: item["addedAt"], reverse=True)
+    kept, ids, urls = [], set(), set()
+    for entry in entries:
+        canonical = entry["url"].rstrip("/")
+        if entry["id"] in ids or canonical in urls:
+            continue
+        ids.add(entry["id"])
+        urls.add(canonical)
+        kept.append(entry)
+    return kept[:READ_LATER_LIMIT]
+
+
+def prune_read_later(entries: list, settings: dict, now: datetime | None = None) -> list:
+    """The 稍后读 entries still kept: with cleanup on, those added in the last readLaterDays."""
+    if not settings.get("readLaterCleanup", True):
+        return list(entries)
+    days = settings.get("readLaterDays", 30)
+    cutoff = utc_stamp((now or datetime.now(timezone.utc)) - timedelta(days=days))
+    return [entry for entry in entries if entry["addedAt"] >= cutoff]
 
 
 def utc_stamp(moment: datetime | None = None) -> str:
@@ -327,7 +389,10 @@ class Store:
     def state(self) -> dict:
         with self.connect() as db:
             revision, document = db.execute("SELECT revision, document FROM config WHERE id=1").fetchone()
-        return {"revision": revision, **json.loads(document)}
+        state = {"revision": revision, **json.loads(document)}
+        # Pages added too long ago are gone as soon as their time is up, not at the next save.
+        state["readLater"] = prune_read_later(state.get("readLater") or [], state["settings"])
+        return state
 
     def save(self, value: dict, backup: bool = True) -> dict:
         cleaned = validate_state(value)
@@ -348,6 +413,10 @@ class Store:
             if "prefs" not in value and "prefs" in previous:
                 cleaned["prefs"] = previous["prefs"]
             with_trash(previous, cleaned, keep_previous="trash" not in value, record_removed=value.get("trashRemoved") is not False)
+            # Pages that do not know 稍后读 (an older page, a restored backup) keep it.
+            if "readLater" not in value:
+                cleaned["readLater"] = previous.get("readLater") or []
+            cleaned["readLater"] = prune_read_later(cleaned["readLater"], cleaned["settings"])
             # When it last changed, for sync to order edits made elsewhere.
             cleaned["updatedAt"] = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
             old_links = {link["id"]: link for link in previous["links"]}
@@ -811,7 +880,9 @@ class MetadataParser(HTMLParser):
         return resolve(page_url, "/favicon.ico")
 
 
-def metadata(url: str, categories: list[dict], remote: bool = True) -> dict:
+def metadata(url: str, categories: list[dict], remote: bool = True, page: bool = False) -> dict:
+    """What a site is called, its icon and category. page: also read the page's
+    own title (稍后读), from familiar sites too."""
     url = normalize_url(url)
     hostname = urlsplit(url).hostname or ""
     match_host = hostname.removeprefix("www.")
@@ -827,10 +898,11 @@ def metadata(url: str, categories: list[dict], remote: bool = True) -> dict:
         "kind": kind,
     }
     # Familiar sites can be recognized immediately, without waiting for a network request.
-    if known or not remote:
+    if (known and not page) or not remote:
         return result
     # The browser may still reach the site's favicon when the server cannot read the page.
-    result["icon"] = urljoin(url, "/favicon.ico")
+    if not known:
+        result["icon"] = urljoin(url, "/favicon.ico")
     try:
         request = Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; LiteNav/1.0)", "Accept": "text/html"})
         with urlopen(request, timeout=4) as response:
@@ -845,7 +917,12 @@ def metadata(url: str, categories: list[dict], remote: bool = True) -> dict:
                 page = raw.decode("utf-8", errors="replace")
             parser = MetadataParser()
             parser.feed(page)
-            name = parser.site_name or " ".join("".join(parser.title_parts).split())
+            title = " ".join("".join(parser.title_parts).split())
+            if page and title:
+                result["title"] = title[:300]
+            name = parser.site_name or title
+            if known:
+                return result
             if name:
                 result["name"] = name[:120]
             result["icon"] = parser.icon_url(response.url) or result["icon"]
@@ -1070,7 +1147,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response({"items": items})
             elif method == "POST" and path == "/api/metadata":
                 state = self.server.store.state()
-                self.json_response(metadata(body.get("url"), state["categories"]))
+                self.json_response(metadata(body.get("url"), state["categories"], page=body.get("page") is True))
             elif method == "POST" and path == "/api/backups":
                 self.server.store.backup_now()
                 self.json_response({"backups": self.server.store.backups()}, 201)

@@ -284,8 +284,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -301,8 +304,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -360,8 +366,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -414,8 +423,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -468,8 +480,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -522,8 +537,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -576,8 +594,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -630,8 +651,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -684,8 +708,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -738,8 +765,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -792,8 +822,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -846,8 +879,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -900,8 +936,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -954,8 +993,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -1008,8 +1050,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -1167,8 +1212,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -1284,8 +1332,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -1338,8 +1389,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -1392,8 +1446,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -1434,8 +1491,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -1558,8 +1618,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -1738,8 +1801,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -1793,8 +1859,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -1818,8 +1887,11 @@
      "openInNewTab": false,
      "showCompanionButton": false,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -1889,8 +1961,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -1935,8 +2010,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
     },
+    "readLater": [],
     "prefs": {
      "enabled": true,
      "games": [
@@ -1961,8 +2039,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -2001,8 +2082,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": false,
-     "sortFavoritesByUse": true
-    }
+     "sortFavoritesByUse": true,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -2113,8 +2197,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
     },
+    "readLater": [],
     "trash": [
      {
       "id": "b",
@@ -2160,8 +2247,11 @@
      "openInNewTab": true,
      "showCompanionButton": true,
      "showRecent": true,
-     "sortFavoritesByUse": false
-    }
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": []
    }
   },
   {
@@ -2221,6 +2311,236 @@
     ]
    },
    "error": "回收站格式不正确"
+  },
+  {
+   "name": "read later: entries are normalized, newest first, each address once",
+   "input": {
+    "categories": [
+     {
+      "id": "c",
+      "name": "分类"
+     }
+    ],
+    "links": [],
+    "readLater": [
+     {
+      "id": "old",
+      "url": "example.com/a",
+      "title": " 旧的 ",
+      "addedAt": "2026-11-01T00:00:00Z"
+     },
+     {
+      "id": "new",
+      "url": "https://Example.com/b",
+      "title": "新的",
+      "addedAt": "2026-11-30T10:00:00+08:00",
+      "icon": "https://example.com/favicon.ico"
+     },
+     {
+      "id": "dup",
+      "url": "https://example.com/a/",
+      "title": "重复",
+      "addedAt": "2026-11-02T00:00:00.5Z"
+     },
+     {
+      "id": "noicon",
+      "url": "https://example.org",
+      "addedAt": "2026-11-03T00:00:00Z",
+      "icon": "data:image/png;base64,AAAA"
+     }
+    ]
+   },
+   "expect": {
+    "categories": [
+     {
+      "id": "c",
+      "name": "分类",
+      "icon": "folder",
+      "column": 0,
+      "order": 0
+     }
+    ],
+    "links": [],
+    "settings": {
+     "checkInterval": 60,
+     "failureThreshold": 3,
+     "timeout": 5,
+     "openInNewTab": true,
+     "showCompanionButton": true,
+     "showRecent": true,
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30
+    },
+    "readLater": [
+     {
+      "id": "new",
+      "url": "https://example.com/b",
+      "title": "新的",
+      "addedAt": "2026-11-30T02:00:00.000Z",
+      "icon": "https://example.com/favicon.ico"
+     },
+     {
+      "id": "noicon",
+      "url": "https://example.org",
+      "title": "",
+      "addedAt": "2026-11-03T00:00:00.000Z"
+     },
+     {
+      "id": "dup",
+      "url": "https://example.com/a/",
+      "title": "重复",
+      "addedAt": "2026-11-02T00:00:00.500Z"
+     }
+    ]
+   }
+  },
+  {
+   "name": "read later: settings for cleanup",
+   "input": {
+    "categories": [
+     {
+      "id": "c",
+      "name": "分类"
+     }
+    ],
+    "links": [],
+    "settings": {
+     "readLaterCleanup": false,
+     "readLaterDays": 7
+    }
+   },
+   "expect": {
+    "categories": [
+     {
+      "id": "c",
+      "name": "分类",
+      "icon": "folder",
+      "column": 0,
+      "order": 0
+     }
+    ],
+    "links": [],
+    "settings": {
+     "checkInterval": 60,
+     "failureThreshold": 3,
+     "timeout": 5,
+     "openInNewTab": true,
+     "showCompanionButton": true,
+     "showRecent": true,
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": false,
+     "readLaterDays": 7
+    },
+    "readLater": []
+   }
+  },
+  {
+   "name": "read later: days out of range",
+   "input": {
+    "categories": [
+     {
+      "id": "c",
+      "name": "分类"
+     }
+    ],
+    "links": [],
+    "settings": {
+     "readLaterDays": 0
+    }
+   },
+   "error": "稍后读保留天数超出范围"
+  },
+  {
+   "name": "read later: cleanup must be a switch",
+   "input": {
+    "categories": [
+     {
+      "id": "c",
+      "name": "分类"
+     }
+    ],
+    "links": [],
+    "settings": {
+     "readLaterCleanup": "yes"
+    }
+   },
+   "error": "稍后读自动清理必须是开或关"
+  },
+  {
+   "name": "read later: not a list",
+   "input": {
+    "categories": [
+     {
+      "id": "c",
+      "name": "分类"
+     }
+    ],
+    "links": [],
+    "readLater": {
+     "id": "x"
+    }
+   },
+   "error": "稍后读格式不正确"
+  },
+  {
+   "name": "read later: entry without id",
+   "input": {
+    "categories": [
+     {
+      "id": "c",
+      "name": "分类"
+     }
+    ],
+    "links": [],
+    "readLater": [
+     {
+      "url": "https://example.com",
+      "addedAt": "2026-11-01T00:00:00Z"
+     }
+    ]
+   },
+   "error": "稍后读格式不正确"
+  },
+  {
+   "name": "read later: bad time",
+   "input": {
+    "categories": [
+     {
+      "id": "c",
+      "name": "分类"
+     }
+    ],
+    "links": [],
+    "readLater": [
+     {
+      "id": "x",
+      "url": "https://example.com",
+      "addedAt": "yesterday"
+     }
+    ]
+   },
+   "error": "加入时间格式不正确"
+  },
+  {
+   "name": "read later: bad address",
+   "input": {
+    "categories": [
+     {
+      "id": "c",
+      "name": "分类"
+     }
+    ],
+    "links": [],
+    "readLater": [
+     {
+      "id": "x",
+      "url": "javascript:alert(1)",
+      "addedAt": "2026-11-01T00:00:00Z"
+     }
+    ]
+   },
+   "error": "仅支持 http 和 https 网址"
   }
  ]
 }

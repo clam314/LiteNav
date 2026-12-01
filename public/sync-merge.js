@@ -5,7 +5,7 @@
 // same field differently does one side win: the copy saved more recently.
 
 // A synced document: the configuration plus the companion preferences.
-export const emptyDocument = () => ({ categories: [], links: [], settings: {}, prefs: null, trash: [] });
+export const emptyDocument = () => ({ categories: [], links: [], settings: {}, prefs: null, trash: [], readLater: [] });
 
 // JSON with sorted keys, so equal content compares equal.
 export function stableJson(value) {
@@ -109,6 +109,19 @@ export function mergeDocuments(base, local, remote, { preferLocal = false } = {}
     .filter((entry) => !trashIds.has(entry.id))
     .sort((a, b) => (a.deletedAt < b.deletedAt ? 1 : a.deletedAt > b.deletedAt ? -1 : 0));
 
+  // 稍后读 merges entry by entry: one device adding, another reading one
+  // through. A copy without it (an older server) changed nothing. The same
+  // page added on both devices is kept once, the later one.
+  const readLaterSeen = new Set();
+  const readLater = mergeEntities(base.readLater || [], local.readLater ?? base.readLater ?? [], remote.readLater ?? base.readLater ?? [], preferLocal, [])
+    .sort((a, b) => (a.addedAt < b.addedAt ? 1 : a.addedAt > b.addedAt ? -1 : 0))
+    .filter((entry) => {
+      const key = canonical(entry.url);
+      if (readLaterSeen.has(key)) return false;
+      readLaterSeen.add(key);
+      return true;
+    });
+
   const [settings, settingsClash] = mergeFields(base.settings, local.settings, remote.settings, preferLocal);
   if (settingsClash) conflicts.push({ id: 'settings', kind: 'both-edited' });
 
@@ -122,7 +135,7 @@ export function mergeDocuments(base, local, remote, { preferLocal = false } = {}
     if (prefsClash) conflicts.push({ id: 'prefs', kind: 'both-edited' });
     prefs = value;
   }
-  return { document: { categories, links, settings, prefs, trash }, conflicts };
+  return { document: { categories, links, settings, prefs, trash, readLater }, conflicts };
 }
 
 export const sameDocument = (a, b) => same(a, b);

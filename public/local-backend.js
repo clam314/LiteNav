@@ -17,14 +17,18 @@ export const JUST_UPDATED_KEY = 'litenav.justUpdated';
 export function createLocalBackend({ store, knownSites, sync, monitor, linkCheck, area, update, hostAccess = async () => false, fetchPageImpl = fetchPage }) {
   // Like server.py: the built-in table first; otherwise read the page, when
   // the extension may (host access), keeping /favicon.ico if it says nothing.
-  async function metadata(url, categories, remote) {
+  // page: also read the page's own title (稍后读), from familiar sites too.
+  async function metadata(url, categories, remote, page = false) {
     const result = siteMetadata(url, categories, knownSites);
-    if (!remote || result.icon) return result;
-    result.icon = new URL('/favicon.ico', result.url).href;
+    const known = Boolean(result.icon);
+    if (!remote || (known && !page)) return result;
+    if (!known) result.icon = new URL('/favicon.ico', result.url).href;
     if (!await hostAccess()) return result;
-    const page = await fetchPageImpl(result.url);
-    if (!page) return result;
-    const found = parsePage(page.html, page.url);
+    const fetched = await fetchPageImpl(result.url);
+    if (!fetched) return result;
+    const found = parsePage(fetched.html, fetched.url);
+    if (page && found.title) result.title = found.title;
+    if (known) return result;
     if (found.name) result.name = found.name;
     if (found.icon) result.icon = found.icon;
     return result;
@@ -67,7 +71,7 @@ export function createLocalBackend({ store, knownSites, sync, monitor, linkCheck
         }
         return { items };
       }
-      return metadata(body.url, categories, true);
+      return metadata(body.url, categories, true, body.page === true);
     },
     'GET /api/backups': async () => ({ backups: await store.backups() }),
     'POST /api/backups': async () => { await store.backupNow(); return { backups: await store.backups() }; },

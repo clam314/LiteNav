@@ -182,9 +182,9 @@ test('parsePage reads the name and icon like server.py', () => {
     Home </title><meta property="og:site_name" content="Example Site"><!-- <link rel="icon" href="/commented.ico"> -->
     <script>document.write('<link rel="icon" href="/script.ico">')</script>
     <link rel="apple-touch-icon" href="touch.png"><link rel="shortcut icon" href="fav.png"></head></html>`;
-  assert.deepEqual(parsePage(html, 'https://example.com/page'), { name: 'Example Site', icon: 'https://example.com/static/fav.png' });
-  assert.deepEqual(parsePage('<title>Only &#x4E2D;&#25991; title</title><link rel=apple-touch-icon href=//cdn.example.com/t.png>', 'https://a.com/'), { name: 'Only 中文 title', icon: 'https://cdn.example.com/t.png' });
-  assert.deepEqual(parsePage('<p>nothing</p><link rel="icon" href="javascript:alert(1)">', 'https://a.com/x'), { name: '', icon: 'https://a.com/favicon.ico' });
+  assert.deepEqual(parsePage(html, 'https://example.com/page'), { name: 'Example Site', title: 'Example & Co Home', icon: 'https://example.com/static/fav.png' });
+  assert.deepEqual(parsePage('<title>Only &#x4E2D;&#25991; title</title><link rel=apple-touch-icon href=//cdn.example.com/t.png>', 'https://a.com/'), { name: 'Only 中文 title', title: 'Only 中文 title', icon: 'https://cdn.example.com/t.png' });
+  assert.deepEqual(parsePage('<p>nothing</p><link rel="icon" href="javascript:alert(1)">', 'https://a.com/x'), { name: '', title: '', icon: 'https://a.com/favicon.ico' });
   assert.equal(pageCharset('text/html; charset=GBK', ''), 'GBK');
   assert.equal(pageCharset('text/html', '<meta charset="gb2312">'), 'gb2312');
   assert.equal(pageCharset('', '<meta http-equiv="Content-Type" content="text/html; charset=big5">'), 'big5');

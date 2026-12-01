@@ -10,10 +10,12 @@ export class StateError extends Error {
 }
 
 export const DEFAULT_SETTINGS = Object.freeze({ checkInterval: 60, failureThreshold: 3, timeout: 5, openInNewTab: true, showCompanionButton: true,
-  showRecent: true, sortFavoritesByUse: false });
+  showRecent: true, sortFavoritesByUse: false, readLaterCleanup: true, readLaterDays: 30 });
 // 回收站: deleted sites and services, kept this long and no more than this many.
 export const TRASH_DAYS = 30;
 export const TRASH_LIMIT = 200;
+// 稍后读: pages kept to read later, no more than this many.
+export const READ_LATER_LIMIT = 300;
 
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
@@ -178,8 +180,15 @@ export function validateState(value) {
     // 最近使用 on the home page, and 常用 ordered by how often each is opened.
     showRecent: switchField(pick(supplied, 'showRecent', true), '显示最近使用'),
     sortFavoritesByUse: switchField(pick(supplied, 'sortFavoritesByUse', false), '常用按使用频率排序'),
+    // 稍后读: pages added more than readLaterDays ago go, when cleanup is on.
+    readLaterCleanup: switchField(pick(supplied, 'readLaterCleanup', true), '稍后读自动清理'),
+    readLaterDays: integer(pick(supplied, 'readLaterDays', 30), '稍后读保留天数', 1, 365),
   };
-  const cleaned = { categories: cleanedCategories, links: cleanedLinks, settings };
+  // Always present, empty included, so sync can tell a server that keeps
+  // 稍后读 from an older one that does not.
+  const readLater = value.readLater;
+  const cleaned = { categories: cleanedCategories, links: cleanedLinks, settings,
+    readLater: readLater !== null && readLater !== undefined ? cleanReadLater(readLater) : [] };
   // Companion preferences, which server.py keeps for the extension's 云同步.
   const prefs = value.prefs;
   if (prefs !== null && prefs !== undefined) {
@@ -191,6 +200,64 @@ export function validateState(value) {
     if (entries.length) cleaned.trash = entries;
   }
   return cleaned;
+}
+
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+// An ISO 8601 time as toISOString writes it, so stamps from anywhere sort alike.
+function isoStamp(value, label) {
+  const text = textField(value, label, 40);
+  const time = ISO_TIME.test(text) ? Date.parse(text) : NaN;
+  if (Number.isNaN(time)) throw new StateError(label + '格式不正确');
+  return new Date(time).toISOString();
+}
+
+const byAddedAt = (a, b) => (a.addedAt < b.addedAt ? 1 : a.addedAt > b.addedAt ? -1 : 0);
+
+// 稍后读 entries, newest first, each address once.
+export function cleanReadLater(items) {
+  if (!Array.isArray(items)) throw new StateError('稍后读格式不正确');
+  const entries = items.map((item) => {
+    if (!isObject(item)) throw new StateError('稍后读格式不正确');
+    const id = textField(item.id, '稍后读条目', 100);
+    if (!id) throw new StateError('稍后读格式不正确');
+    const entry = { id, url: normalizeUrl(item.url), title: textField(item.title, '稍后读标题', 300), addedAt: isoStamp(item.addedAt, '加入时间') };
+    // The page's own icon is only a picture: one that is not a web address is dropped.
+    const icon = textField(item.icon, '图标', 4096);
+    if (icon.startsWith('http:') || icon.startsWith('https:')) {
+      try { entry.icon = normalizeUrl(icon); } catch { /* Dropped. */ }
+    }
+    return entry;
+  });
+  // Stable sort, as Python's: equal times keep their order.
+  entries.sort(byAddedAt);
+  const kept = [];
+  const ids = new Set();
+  const urls = new Set();
+  for (const entry of entries) {
+    const canonical = entry.url.replace(/\/+$/, '');
+    if (ids.has(entry.id) || urls.has(canonical)) continue;
+    ids.add(entry.id);
+    urls.add(canonical);
+    kept.push(entry);
+  }
+  return kept.slice(0, READ_LATER_LIMIT);
+}
+
+// The 稍后读 entries still kept: with cleanup on, those added in the last readLaterDays.
+export function pruneReadLater(entries, settings = {}, now = new Date()) {
+  if (!Array.isArray(entries)) return [];
+  if (settings.readLaterCleanup === false) return [...entries];
+  const days = Number.isInteger(settings.readLaterDays) ? settings.readLaterDays : 30;
+  const cutoff = new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
+  return entries.filter((entry) => entry.addedAt >= cutoff);
+}
+
+// When an entry goes, or null when cleanup is off.
+export function readLaterExpiry(entry, settings = {}) {
+  if (settings.readLaterCleanup === false) return null;
+  const days = Number.isInteger(settings.readLaterDays) ? settings.readLaterDays : 30;
+  return Date.parse(entry.addedAt) + days * 24 * 60 * 60 * 1000;
 }
 
 const newestFirst = (a, b) => (a.deletedAt < b.deletedAt ? 1 : a.deletedAt > b.deletedAt ? -1 : 0);

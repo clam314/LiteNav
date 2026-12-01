@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime, timedelta, timezone
 from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -350,6 +351,25 @@ class MetadataCase(unittest.TestCase):
         self.assertEqual(result["name"], "GitHub")
         self.assertEqual(result["categoryId"], "dev")
         self.assertEqual(result["url"], "https://github.com")
+
+    def test_page_title_is_read_for_read_later_even_on_known_sites(self):
+        class Page(io.BytesIO):
+            url = "https://github.com/clam314/LiteNav"
+            headers = Message()
+            def __enter__(self):
+                return self
+            def __exit__(self, *exc):
+                return False
+        html = '<title> clam314/LiteNav: 轻量导航 </title><meta property="og:site_name" content="GitHub">'.encode()
+        page = Page(html)
+        page.headers["Content-Type"] = "text/html; charset=utf-8"
+        with patch("server.urlopen", return_value=page):
+            result = server.metadata("https://github.com/clam314/LiteNav", sample()["categories"], page=True)
+        self.assertEqual(result["title"], "clam314/LiteNav: 轻量导航")
+        self.assertEqual((result["name"], result["icon"]), ("GitHub", "github"), "the site keeps its built-in name and icon")
+        with patch("server.urlopen") as request:
+            self.assertNotIn("title", server.metadata("https://github.com/clam314/LiteNav", sample()["categories"]))
+        request.assert_not_called()
 
     def test_recognized_sites_are_never_filed_into_archive_categories(self):
         categories = [{"id": "old-dev", "name": "开发工具", "area": "archive"}, *sample()["categories"]]
@@ -989,6 +1009,38 @@ class TrashCase(DataFixture):
         latest = self.store.state()
         self.assertEqual(len(latest["trash"]), 1)
         self.assertNotIn("trash", self.store.save({**latest, "trash": []}))
+
+
+class ReadLaterCase(DataFixture):
+    """稍后读: kept across pages that do not know it, cleaned up after its days."""
+
+    def entry(self, entry_id, url, added_at):
+        return {"id": entry_id, "url": url, "title": entry_id, "addedAt": added_at}
+
+    def test_pages_without_read_later_keep_it_and_old_pages_go(self):
+        state = self.store.state()
+        self.assertEqual(state["readLater"], [])
+        now = server.utc_stamp()
+        saved = self.store.save({**state, "readLater": [self.entry("new", "https://example.com/new", now),
+                                                       self.entry("old", "https://example.com/old", "2000-01-01T00:00:00Z")]})
+        self.assertEqual([entry["id"] for entry in saved["readLater"]], ["new"], "pages added more than 30 days ago go")
+        page = self.store.state()
+        del page["readLater"]
+        self.assertEqual([entry["id"] for entry in self.store.save(page)["readLater"]], ["new"], "a page that knows nothing of it keeps it")
+        # Backups leave it out, so restoring one keeps it too.
+        backup_id = self.store.backup_now()
+        self.assertNotIn("readLater", self.store.read_backup(backup_id))
+        self.assertEqual(len(self.store.restore_backup(backup_id)["readLater"]), 1)
+
+    def test_cleanup_switch_and_days(self):
+        state = self.store.state()
+        week_old = server.utc_stamp(datetime.now(timezone.utc) - timedelta(days=8))
+        off = {**state["settings"], "readLaterCleanup": False, "readLaterDays": 7}
+        saved = self.store.save({**state, "settings": off, "readLater": [self.entry("a", "https://example.com/a", week_old)]})
+        self.assertEqual(len(saved["readLater"]), 1, "nothing is cleaned while cleanup is off")
+        self.assertEqual(len(self.store.state()["readLater"]), 1)
+        latest = self.store.state()
+        self.assertEqual(self.store.save({**latest, "settings": {**off, "readLaterCleanup": True}})["readLater"], [], "turned on, 7 days")
 
 
 if __name__ == "__main__":

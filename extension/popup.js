@@ -2,6 +2,7 @@
 // adds the page on show, or a link right-clicked on it, to 轻航.
 import { api } from './backend.js';
 import { brandIcon } from './icons.js';
+import { addReadLater, pruneReadLater } from './read-later.js';
 
 export const PENDING_KEY = 'litenav.pendingSave';
 const LAST_CATEGORY_KEY = 'litenav.popupCategory';
@@ -86,6 +87,21 @@ async function start() {
   if (!service && !select.value) { say('轻航里还没有分类，请先在轻航里新建一个。'); return; }
   form.hidden = false;
   form.elements.name.select();
+
+  // 稍后读: kept for later instead of going into the directory.
+  form.querySelector('[data-later]').addEventListener('click', async (event) => {
+    event.currentTarget.disabled = true;
+    try {
+      const latest = await api('/api/state');
+      const { entries, existed } = addReadLater(pruneReadLater(latest.readLater, latest.settings),
+        { url: meta.url, title: page.title.trim() || form.elements.name.value.trim(), icon: /^https?:\/\//i.test(page.favIconUrl) ? page.favIconUrl : '' }, { id: uid() });
+      await api('/api/state', { method: 'PUT', body: JSON.stringify({ ...latest, readLater: entries }) });
+      say(existed ? '已在稍后读里，已移到最前。' : '已添加到稍后读。');
+      setTimeout(() => window.close(), 1200);
+    } catch (error) {
+      say(error.message || '添加失败，请重试');
+    }
+  });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();

@@ -603,3 +603,23 @@ input, select, textarea { min-width: 0; }
 .trash-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
 .recent-section { margin-top: 18px; }
 .section-heading .section-action { margin-left: auto; }
+
+/* 整理: a category's name is a button that renames it. */
+.category-tools { display: inline-flex; gap: 2px; }
+.category-rename { display: block; max-width: 100%; padding: 1px 5px; margin: -2px 0; overflow: hidden; text-overflow: ellipsis; color: inherit; background: none; border: 1px dashed transparent; border-radius: 6px; font: inherit; white-space: nowrap; cursor: text; }
+.category-rename:hover, .category-rename:focus-visible { border-color: var(--blue-line); background: var(--blue-soft); }
+
+/* 稍后读 */
+.read-later-toolbar { flex-wrap: wrap; justify-content: flex-start; gap: 10px 18px; }
+.read-later-toolbar .section-hint { margin-left: auto; }
+.read-later-switch, .read-later-days { display: inline-flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; cursor: pointer; }
+.read-later-days[hidden] { display: none; }
+.read-later-days .form-input { width: 68px; min-height: 32px; padding: 5px 8px; text-align: center; font-variant-numeric: tabular-nums; }
+.read-later-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
+.read-later-link:hover .site-name { color: var(--blue); }
+.read-later-row .trash-time { font-variant-numeric: tabular-nums; }
+.read-later-row .trash-actions .btn svg { width: 14px; height: 14px; }
+@media (max-width: 720px) {
+  .read-later-row { flex-wrap: wrap; }
+  .read-later-row .trash-time { order: 3; width: 100%; padding-left: 34px; }
+}

@@ -2,7 +2,7 @@
 // keeps in SQLite and data/backups, kept in chrome.storage.local instead.
 // Extension pages and the background worker share it; every change runs
 // under one Web Lock so a save and a sync never interleave.
-import { validateState, withTrash, StateError } from './state-model.js';
+import { validateState, withTrash, pruneReadLater, StateError } from './state-model.js';
 
 export const STATE_KEY = 'litenav.state';
 export const PREFS_KEY = 'litenav.prefs';
@@ -37,8 +37,9 @@ export function memoryLock() {
   };
 }
 
-// The configuration of a stored record or state: its 回收站 travels with it.
-export const documentOf = (state) => ({ categories: state.categories, links: state.links, settings: state.settings, ...(state.trash?.length ? { trash: state.trash } : {}) });
+// The configuration of a stored record or state: its 回收站 and 稍后读 travel with it.
+export const documentOf = (state) => ({ categories: state.categories, links: state.links, settings: state.settings, readLater: state.readLater || [],
+  ...(state.trash?.length ? { trash: state.trash } : {}) });
 
 export function createLocalStore({ area, withLock = webLock(), seed, now = () => new Date() }) {
   let micro = 0;
@@ -86,8 +87,10 @@ export function createLocalStore({ area, withLock = webLock(), seed, now = () =>
   // one when server.py would (or always, with backupAs).
   // trash: keepPrevious keeps the 回收站 a save left out; recordRemoved puts
   // the sites it removes there (see withTrash).
-  async function commit(current, cleaned, { backup = true, backupAs = null, origin = 'local', trash = { keepPrevious: true, recordRemoved: true } } = {}) {
+  // readLater: keepPrevious keeps the 稍后读 a save left out (an older page, a backup).
+  async function commit(current, cleaned, { backup = true, backupAs = null, origin = 'local', trash = { keepPrevious: true, recordRemoved: true }, readLater = { keepPrevious: false } } = {}) {
     cleaned = withTrash(current, cleaned, { ...trash, now: now() });
+    cleaned.readLater = pruneReadLater(readLater.keepPrevious ? current.readLater || [] : cleaned.readLater, cleaned.settings, now());
     const reason = backupAs || (backup ? await backupReason(current, cleaned) : null);
     if (reason) await writeBackup(current, reason);
     const stamp = now().toISOString();
@@ -99,7 +102,8 @@ export function createLocalStore({ area, withLock = webLock(), seed, now = () =>
     return next;
   }
 
-  const view = (record) => ({ revision: record.revision, ...documentOf(record) });
+  // Pages added too long ago are gone as soon as their time is up, not at the next save.
+  const view = (record) => ({ revision: record.revision, ...documentOf(record), readLater: pruneReadLater(record.readLater || [], record.settings, now()) });
 
   return {
     async state() { return view(await ensure()); },
@@ -113,7 +117,7 @@ export function createLocalStore({ area, withLock = webLock(), seed, now = () =>
         if (typeof revision !== 'number' || revision !== current.revision) throw new StateError('配置已在其他页面更新，请刷新后重试', 409);
         // A page that never knew a 回收站 keeps it; undoing an import records nothing.
         const trash = { keepPrevious: !('trash' in value), recordRemoved: value.trashRemoved !== false };
-        return view(await commit(current, validateState(value), { ...options, trash }));
+        return view(await commit(current, validateState(value), { ...options, trash, readLater: { keepPrevious: !('readLater' in value) } }));
       });
     },
 
@@ -156,7 +160,8 @@ export function createLocalStore({ area, withLock = webLock(), seed, now = () =>
       const content = await this.readBackup(id);
       return withLock(async () => {
         const current = await ensure();
-        return view(await commit(current, validateState(content), { backupAs: 'before-restore', trash: { keepPrevious: !('trash' in content), recordRemoved: true } }));
+        return view(await commit(current, validateState(content), { backupAs: 'before-restore', trash: { keepPrevious: !('trash' in content), recordRemoved: true },
+          readLater: { keepPrevious: !('readLater' in content) } }));
       });
     },
 

@@ -5,9 +5,12 @@
 // - 网址体检 jobs, so leaving the page does not stop them;
 // - 检查更新 once a day, also shown on the toolbar icon, and a tab that says so
 //   after the extension's files were replaced with a newer build;
-// - 添加到轻航 from the right-click menu (the toolbar popup does the rest);
+// - 添加到轻航 from the right-click menu (the toolbar popup does the rest),
+//   and 添加到稍后读, which saves at once;
 // - the address bar: "ln" and a space searches 轻航's sites.
-import { createWorkerParts } from './extension-runtime.js';
+import { createWorkerParts, hostAccess } from './extension-runtime.js';
+import { addReadLater, pruneReadLater } from './read-later.js';
+import { fetchPage, parsePage } from './site-page.js';
 import { STATE_KEY, PREFS_KEY } from './local-store.js';
 import { META_KEY } from './sync-chrome.js';
 import { HEALTH_KEY } from './monitor.js';
@@ -92,16 +95,62 @@ function setUp() {
   scheduleMonitor().then(updateBadge).catch(() => {});
   update.check().catch(() => {});
 }
+const WEB = ['http://*/*', 'https://*/*'];
 function createMenus() {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'litenav-save-page', title: '添加到轻航', contexts: ['page'] });
     chrome.contextMenus.create({ id: 'litenav-save-link', title: '把链接添加到轻航', contexts: ['link'] });
+    chrome.contextMenus.create({ id: 'litenav-later-page', title: '添加到稍后读', contexts: ['page'], documentUrlPatterns: WEB });
+    chrome.contextMenus.create({ id: 'litenav-later-link', title: '把链接添加到稍后读', contexts: ['link'], targetUrlPatterns: WEB });
   });
 }
 
-// The popup shows what to add; when Chrome cannot open it from here (before
-// version 127), the same page opens in a small window.
+// A link's own title is read from the page when 轻航 may visit websites;
+// otherwise 稍后读 shows its address until then.
+async function linkTitle(url) {
+  if (!await hostAccess()) return '';
+  const page = await fetchPage(url).catch(() => null);
+  if (!page) return '';
+  const found = parsePage(page.html, page.url);
+  return found.title || found.name || '';
+}
+
+// Saves to 稍后读 at once; the toolbar icon says it worked (✓) or not (!).
+async function saveForLater(page) {
+  for (let attempt = 0; ; attempt += 1) {
+    const state = await store.state();
+    const { entries, existed } = addReadLater(pruneReadLater(state.readLater, state.settings), page, { id: crypto.randomUUID() });
+    try {
+      await store.save({ ...state, readLater: entries });
+      return existed;
+    } catch (error) {
+      // Another page saved in between: try again on top of it.
+      if (error.status !== 409 || attempt >= 2) throw error;
+    }
+  }
+}
+
+async function flashBadge(ok, title) {
+  await chrome.action.setBadgeBackgroundColor({ color: ok ? '#2f9e5b' : '#e5484d' });
+  await chrome.action.setBadgeText({ text: ok ? '✓' : '!' });
+  await chrome.action.setTitle({ title });
+  setTimeout(() => { updateBadge().catch(() => {}); }, 2500);
+}
+
 chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === 'litenav-later-page' || info.menuItemId === 'litenav-later-link') {
+    const link = info.menuItemId === 'litenav-later-link';
+    const url = link ? info.linkUrl : info.pageUrl;
+    (async () => {
+      // A selected text names a link; a page names itself.
+      const title = link ? info.selectionText || await linkTitle(url) : tab?.title || '';
+      const existed = await saveForLater({ url, title, icon: link ? '' : tab?.favIconUrl || '' });
+      await flashBadge(true, existed ? '已在稍后读里，已移到最前' : '已添加到稍后读');
+    })().catch((error) => flashBadge(false, '添加到稍后读失败：' + (error.message || '未知错误')).catch(() => {}));
+    return;
+  }
+  // The popup shows what to add; when Chrome cannot open it from here (before
+  // version 127), the same page opens in a small window.
   const link = info.menuItemId === 'litenav-save-link';
   const pending = { url: link ? info.linkUrl : info.pageUrl, title: link ? info.selectionText || '' : tab?.title || '', favIconUrl: link ? '' : tab?.favIconUrl || '', at: Date.now() };
   chrome.storage.session.set({ [PENDING_KEY]: pending }).then(() => chrome.action.openPopup()).catch(() =>

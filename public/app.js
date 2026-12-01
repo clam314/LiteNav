@@ -6,6 +6,7 @@ import { parseBookmarks, bookmarksFromTree } from './bookmarks.js';
 import { api, capabilities, backendMode, onBackendChange, hasPermission, requestPermission, dropPermission, browserSearch, browserBookmarks, reloadExtension } from './backend.js';
 import { serverOrigin } from './sync-server.js';
 import { createUsageStore, recentIds, byUse, USAGE_KEY } from './usage.js';
+import { addReadLater, pruneReadLater, readLaterLeft } from './read-later.js';
 
 initCompanion();
 
@@ -143,6 +144,7 @@ function sidebarMarkup() {
     '<div class="nav-section-label">网址目录</div>',
     categories.map((category) => '<a href="#category-' + encodeURIComponent(category.id) + '" draggable="true" data-drag-kind="category" data-resource="' + esc(category.id) + '" title="拖动调整分类顺序" class="nav-item ' + (view === 'home' && activeCategory === category.id ? 'active' : '') + '">' + icon(category.icon || 'folder') + '<span>' + esc(category.name) + '</span></a>').join(''),
     '<div class="nav-divider"></div><a href="#services" class="nav-item ' + (view === 'services' ? 'active' : '') + '">' + icon('server') + '<span>服务集</span></a>',
+    '<a href="#later" class="nav-item ' + (view === 'later' ? 'active' : '') + '">' + icon('bookmark') + '<span>稍后读</span>' + (readLaterEntries().length ? '<span class="nav-count">' + readLaterEntries().length + '</span>' : '') + '</a>',
     '<a href="#tools" class="nav-item ' + (view === 'tools' ? 'active' : '') + '">' + icon('toolbox') + '<span>工具箱</span></a>',
     '<a href="#archive" class="nav-item ' + (view === 'archive' ? 'active' : '') + '">' + icon('archive') + '<span>杂物库</span></a>',
     '<a href="#trash" class="nav-item ' + (view === 'trash' ? 'active' : '') + '">' + icon('trash') + '<span>回收站</span>' + (config.trash?.length ? '<span class="nav-count">' + config.trash.length + '</span>' : '') + '</a></nav>',
@@ -189,8 +191,9 @@ function categoryMarkup(category) {
   const links = ordered(config.links.filter((link) => link.kind === 'website' && link.categoryId === category.id));
   const sortable = editMode ? ' draggable="true" data-drag-kind="category" data-resource="' + esc(category.id) + '" data-link-drop="category-' + esc(category.id) + '"' : '';
   return '<section class="category-card" id="category-' + esc(category.id) + '" aria-labelledby="title-' + esc(category.id) + '"' + sortable + '>' +
-    '<header class="category-header"' + (editMode ? ' title="拖动标题栏调整分类顺序，可拖到其他列"' : '') + '><div class="category-title">' + (editMode ? '<span class="drag-handle" aria-hidden="true">' + icon('grip', 16) + '</span>' : '') + icon(category.icon || 'folder', 21) + '<h3 id="title-' + esc(category.id) + '">' + esc(category.name) + '</h3></div>' +
-    (editMode ? '<button class="icon-button" data-action="add-link" data-category="' + esc(category.id) + '" aria-label="添加到 ' + esc(category.name) + '">' + icon('plus', 17) + '</button>' : '<span class="category-count" aria-label="' + links.length + ' 个网址">' + links.length + '</span>') + '</header>' +
+    '<header class="category-header"' + (editMode ? ' title="拖动标题栏调整分类顺序，可拖到其他列"' : '') + '><div class="category-title">' + (editMode ? '<span class="drag-handle" aria-hidden="true">' + icon('grip', 16) + '</span>' : '') + icon(category.icon || 'folder', 21) + (editMode ? '<h3 id="title-' + esc(category.id) + '"><button type="button" class="category-rename" data-action="edit-category" data-id="' + esc(category.id) + '" title="点击修改分类名称">' + esc(category.name) + '</button></h3>' : '<h3 id="title-' + esc(category.id) + '">' + esc(category.name) + '</h3>') + '</div>' +
+    (editMode ? '<span class="category-tools"><button class="icon-button" data-action="edit-category" data-id="' + esc(category.id) + '" aria-label="修改分类 ' + esc(category.name) + '" title="改名、换图标或位置">' + icon('edit', 16) + '</button>' +
+      '<button class="icon-button" data-action="add-link" data-category="' + esc(category.id) + '" aria-label="添加到 ' + esc(category.name) + '" title="添加网址">' + icon('plus', 17) + '</button></span>' : '<span class="category-count" aria-label="' + links.length + ' 个网址">' + links.length + '</span>') + '</header>' +
     '<div class="link-grid" data-sort-scope="category-' + esc(category.id) + '">' + (links.map((link) => siteMarkup(link, category.id)).join('') || '<div class="empty-category">还没有网址<span class="empty-category-actions">' +
       // Shelving makes 杂物库 categories on its own and moving pages back leaves them empty, so they can be cleared right here.
       (areaOf(category) === ARCHIVE ? '<button class="btn btn-ghost" data-action="delete-category" data-id="' + esc(category.id) + '">删除分类</button>' : '') +
@@ -203,7 +206,7 @@ const columnsMarkup = (categories) => '<div class="directory-columns">' +
 function homeMarkup() {
   const pinned = favorites();
   return '<section class="favorites-section" id="favorites"><div class="section-heading">' + icon('sparkles', 24) + '<h2>常用</h2>' +
-    (editMode ? '<span class="section-note">拖动调整顺序，网址可拖到其他分类，分类可拖动标题栏换位置' + (config.settings.sortFavoritesByUse ? '；常用平时按使用频率排列，这里调整的是手动顺序' : '') + '</span>' : '') + '</div>' +
+    (editMode ? '<span class="section-note">拖动调整顺序，网址可拖到其他分类，分类可拖动标题栏换位置，点分类名称可以改名' + (config.settings.sortFavoritesByUse ? '；常用平时按使用频率排列，这里调整的是手动顺序' : '') + '</span>' : '') + '</div>' +
     '<div class="favorites-grid" data-sort-scope="favorites" data-link-drop="favorites">' + (pinned.map(shortcutMarkup).join('') || '<div class="empty-state">' + icon('star', 25) + '<p>把常用的网址或服务放在这里</p><button class="btn btn-secondary" data-action="add-link" data-pinned="true">添加常用</button></div>') + '</div></section>' +
     recentMarkup() +
     '<section class="directory-section"><div class="section-heading">' + icon('link', 23) + '<h2>网址导航</h2></div>' + columnsMarkup(directoryCategories()) + '</section>';
@@ -236,6 +239,76 @@ function trashMarkup() {
   };
   return intro + '<div class="service-toolbar"><span class="section-hint">' + entries.length + ' 个项目</span><button class="btn btn-secondary btn-danger" data-action="empty-trash">' + icon('trash', 16) + '清空回收站</button></div>' +
     '<div class="settings-card trash-list">' + entries.map(row).join('') + '</div>';
+}
+
+// 稍后读: pages kept for later, newest first; with cleanup on, each goes
+// readLaterDays after it was added.
+const readLaterEntries = () => pruneReadLater(config.readLater || [], config.settings);
+
+function readLaterMarkup() {
+  const entries = readLaterEntries();
+  const { readLaterCleanup: cleanup = true, readLaterDays: days = 30 } = config.settings;
+  const intro = '<div class="page-intro"><p>临时收着想稍后再看的网页，不占导航的位置。' + (capabilities.update ? '在网页或链接上点右键，选“添加到稍后读”就能收进来。' : '') + (cleanup ? '加入 ' + days + ' 天后自动清理，' : '') + '读完点 ✓ 移除，想长期保留的可以加入导航。</p></div>';
+  const toolbar = '<div class="service-toolbar read-later-toolbar"><label class="read-later-switch"><input class="switch-input" type="checkbox" role="switch" data-setting="readLaterCleanup"' + (cleanup ? ' checked' : '') + '><span>自动清理</span></label>' +
+    '<label class="read-later-days"' + (cleanup ? '' : ' hidden') + '><span>加入</span><input class="form-input" type="number" min="1" max="365" step="1" inputmode="numeric" data-read-later-days value="' + esc(days) + '" aria-label="自动清理天数"><span>天后</span></label>' +
+    '<span class="section-hint">' + entries.length + ' 个网页</span>' +
+    (entries.length ? '<button class="btn btn-secondary btn-danger" data-action="clear-read-later">' + icon('trash', 16) + '全部移除</button>' : '') + '</div>';
+  if (!entries.length) return intro + toolbar + '<div class="empty-state">' + icon('bookmark', 30) + '<h2>还没有要稍后读的网页</h2><p>看到想晚点再读的文章、教程或资料，先收在这里。</p><button class="btn btn-primary" data-action="add-read-later">添加网页</button></div>';
+  const now = Date.now();
+  const row = (entry) => {
+    const title = entry.title || domain(entry.url) + (new URL(entry.url).pathname.length > 1 ? new URL(entry.url).pathname : '');
+    const left = readLaterLeft(entry, config.settings, now);
+    return '<div class="trash-row read-later-row"><a class="read-later-link" href="' + esc(entry.url) + '"' + linkTarget() + ' title="' + esc(title) + '\n' + esc(entry.url) + '">' +
+      brandIcon(entry.icon || '', title, '', entry.url) + '<span class="trash-copy"><span class="site-name">' + esc(title) + '</span><span class="site-domain">' + esc(domain(entry.url)) + '</span></span></a>' +
+      '<span class="trash-time" title="加入于 ' + esc(shortTime(entry.addedAt)) + '">' + esc(shortTime(entry.addedAt)) + (left ? ' · ' + left : '') + '</span>' +
+      '<span class="trash-actions"><button class="btn btn-ghost btn-small" data-action="read-later-to-link" data-id="' + esc(entry.id) + '" title="作为网址加入导航，并从稍后读移除">' + icon('plus', 14) + '加入导航</button>' +
+      '<button class="icon-button" data-action="remove-read-later" data-id="' + esc(entry.id) + '" aria-label="读完了，移除 ' + esc(title) + '" title="读完了，移除">' + icon('check', 15) + '</button></span></div>';
+  };
+  return intro + toolbar + '<div class="settings-card trash-list">' + entries.map(row).join('') + '</div>';
+}
+
+function openReadLaterDialog() {
+  let submitted = false;
+  const dialog = makeDialog('<form class="dialog-form" id="read-later-form"><header class="dialog-header"><h2>添加到稍后读</h2><button type="button" class="icon-button" data-action="close-dialog" aria-label="关闭">' + icon('x', 21) + '</button></header>' +
+    '<div class="dialog-body"><label class="field"><span class="field-label">网址</span><input class="form-input" name="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="粘贴网址，例如 https://example.com/article" required autofocus></label>' +
+    '<label class="field"><span class="field-label">标题 <span class="optional">可选</span></span><input class="form-input" name="title" maxlength="300" placeholder="留空时自动读取网页标题"></label><p class="form-error" role="alert" hidden></p></div>' +
+    '<footer class="dialog-footer"><span class="keyboard-hint">Enter 添加</span><div><button class="btn btn-ghost" type="button" data-action="close-dialog">取消</button><button class="btn btn-primary" type="submit">添加</button></div></footer></form>');
+  const form = dialog.querySelector('form');
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (submitted) return;
+    const error = form.querySelector('.form-error');
+    error.hidden = true;
+    const submit = form.querySelector('[type="submit"]');
+    try {
+      const url = safeUrl(form.elements.url.value);
+      submitted = true;
+      submit.disabled = true;
+      submit.textContent = '添加中…';
+      let title = form.elements.title.value.trim();
+      let pageIcon = '';
+      if (!title) {
+        const controller = new AbortController();
+        dialog._abort = controller;
+        const timeout = setTimeout(() => controller.abort(), 6000);
+        const metadata = await api('/api/metadata', { method: 'POST', body: JSON.stringify({ url, page: true }), signal: controller.signal }).catch(() => null).finally(() => clearTimeout(timeout));
+        if (!dialog.open) return;
+        // The page's own title; else the site's name, unless that is only its address.
+        title = metadata?.title || (metadata?.name && metadata.name !== domain(url) ? metadata.name : '');
+        if (/^https?:/.test(metadata?.icon || '')) pageIcon = metadata.icon;
+      }
+      let existed = false;
+      await mutate((state) => { ({ entries: state.readLater, existed } = addReadLater(pruneReadLater(state.readLater || [], state.settings), { url, title, icon: pageIcon }, { id: uid() })); });
+      dialog.close();
+      toast(existed ? '已在稍后读里，已移到最前' : '已添加到稍后读');
+    } catch (failure) {
+      submitted = false;
+      submit.disabled = false;
+      submit.textContent = '添加';
+      error.textContent = failure.message;
+      error.hidden = false;
+    }
+  });
 }
 
 // Puts a 回收站 entry back: into its category, recreated if it was deleted
@@ -513,13 +586,13 @@ function render() {
   applyDisplaySettings();
   const searchInput = document.querySelector('#quick-search-input');
   const searchFocus = searchInput && document.activeElement === searchInput ? [searchInput.selectionStart, searchInput.selectionEnd] : null;
-  const titles = { home: '我的导航', services: '服务集', settings: '设置', tools: '工具箱', archive: '杂物库', trash: '回收站' };
+  const titles = { home: '我的导航', services: '服务集', settings: '设置', tools: '工具箱', archive: '杂物库', trash: '回收站', later: '稍后读' };
   const previousScroll = window.scrollY;
   app.innerHTML = '<div class="app-shell ' + (editMode ? 'edit-mode' : '') + '">' + sidebarMarkup() +
     '<main class="workspace"><header class="topbar"><h1 class="page-title">' + titles[view] + '</h1>' + searchMarkup() + '<div class="topbar-actions"><span id="update-alert">' + updateAlertMarkup() + '</span><span id="service-alert">' + alertMarkup() + '</span>' +
     (view === 'home' || view === 'services' || (view === 'archive' && archiveCategories().length) ? '<button class="btn ' + (editMode ? 'btn-secondary is-editing' : 'btn-secondary') + '" data-action="toggle-edit">' + (editMode ? icon('check', 16) + '完成整理' : '整理') + '</button>' : '') +
-    (view === 'tools' || view === 'trash' ? '' : '<button class="btn btn-primary" data-action="' + (view === 'services' ? 'add-service' : 'add-link') + '"' + (view === 'archive' ? ' data-area="archive"' : '') + '>' + icon('plus', 18) + '添加' + (view === 'services' ? '服务' : '') + '</button>') + '</div></header>' +
-    '<div class="page-content">' + (view === 'services' ? servicesMarkup() : view === 'settings' ? settingsMarkup() : view === 'tools' ? toolsMarkup(activeTool) : view === 'archive' ? archiveMarkup() : view === 'trash' ? trashMarkup() : homeMarkup()) + '</div></main></div>';
+    (view === 'tools' || view === 'trash' ? '' : '<button class="btn btn-primary" data-action="' + (view === 'services' ? 'add-service' : view === 'later' ? 'add-read-later' : 'add-link') + '"' + (view === 'archive' ? ' data-area="archive"' : '') + '>' + icon('plus', 18) + '添加' + (view === 'services' ? '服务' : '') + '</button>') + '</div></header>' +
+    '<div class="page-content">' + (view === 'services' ? servicesMarkup() : view === 'settings' ? settingsMarkup() : view === 'tools' ? toolsMarkup(activeTool) : view === 'archive' ? archiveMarkup() : view === 'trash' ? trashMarkup() : view === 'later' ? readLaterMarkup() : homeMarkup()) + '</div></main></div>';
   if (view === 'tools') mountTools(app, { toast });
   // A save may just have made an automatic backup.
   if (view === 'settings') refreshBackups();
@@ -539,7 +612,7 @@ function render() {
 function route() {
   const hash = location.hash.slice(1);
   const oldView = view;
-  view = hash === 'services' ? 'services' : hash === 'settings' ? 'settings' : hash === 'archive' ? 'archive' : hash === 'trash' ? 'trash' : hash === 'tools' || hash.startsWith('tools/') ? 'tools' : 'home';
+  view = hash === 'services' ? 'services' : hash === 'settings' ? 'settings' : hash === 'archive' ? 'archive' : hash === 'trash' ? 'trash' : hash === 'later' ? 'later' : hash === 'tools' || hash.startsWith('tools/') ? 'tools' : 'home';
   if (view === 'tools') activeTool = resolveTool(hash.slice(6));
   try { activeCategory = hash.startsWith('category-') ? decodeURIComponent(hash.slice(9)) : ''; }
   catch { activeCategory = ''; }
@@ -595,7 +668,8 @@ function customIconUrl(input) {
   throw new Error('请填写 HTTP 或 HTTPS 图片地址，或 /icons/ 下的图标路径');
 }
 
-function openLinkDialog({ id, kind = 'website', categoryId = '', pinned = false, area = 'directory' } = {}) {
+// url and name fill in a new entry (加入导航 from 稍后读, whose entry readLaterId then goes).
+function openLinkDialog({ id, kind = 'website', categoryId = '', pinned = false, area = 'directory', url: presetUrl = '', name: presetName = '', readLaterId = '' } = {}) {
   const existing = config.links.find((link) => link.id === id);
   const place = existing ? areaOf(categoryOf(existing)) : categoryId ? areaOf(config.categories.find((category) => category.id === categoryId)) : area;
   const draft = existing ? structuredClone(existing) : {
@@ -729,6 +803,11 @@ function openLinkDialog({ id, kind = 'website', categoryId = '', pinned = false,
     metadataTimer = setTimeout(() => recognize(url), 350);
   });
   dialog.addEventListener('close', () => clearTimeout(metadataTimer), { once: true });
+  if (presetUrl && !existing) {
+    urlInput.value = presetUrl;
+    urlInput.dispatchEvent(new Event('input'));
+    if (presetName) { nameInput.value = presetName; locked.name = true; updatePreview(); }
+  }
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (submitted) return;
@@ -777,6 +856,7 @@ function openLinkDialog({ id, kind = 'website', categoryId = '', pinned = false,
         const index = state.links.findIndex((link) => link.id === draft.id);
         if (index >= 0) state.links[index] = { ...state.links[index], ...draft };
         else state.links.push(draft);
+        if (readLaterId) state.readLater = (state.readLater || []).filter((item) => item.id !== readLaterId);
         if (draft.pinned && requestedPosition !== null) {
           const list = state.links.filter((link) => link.pinned && link.id !== draft.id).sort((a, b) => (a.pinnedOrder ?? a.order) - (b.pinnedOrder ?? b.order));
           list.splice(Math.min(requestedPosition, list.length), 0, state.links.find((link) => link.id === draft.id));
@@ -787,7 +867,7 @@ function openLinkDialog({ id, kind = 'website', categoryId = '', pinned = false,
         }
       });
       dialog.close();
-      toast(existing ? '已保存修改' : '已添加「' + draft.name + '」');
+      toast(existing ? '已保存修改' : '已添加「' + draft.name + '」' + (readLaterId ? '，并从稍后读移除' : ''));
       if (draft.monitorEnabled) await checkServices(draft.id, false);
       else await refreshHealth();
     } catch (error) {
@@ -1040,6 +1120,27 @@ async function handleAction(button) {
       await mutate((state) => { state.trash = []; });
       toast('回收站已清空');
       break;
+    case 'add-read-later': openReadLaterDialog(); break;
+    case 'remove-read-later': {
+      const entry = config.readLater?.find((item) => item.id === id);
+      if (!entry) break;
+      await mutate((state) => { state.readLater = (state.readLater || []).filter((item) => item.id !== id); });
+      toast('已移除', { label: '撤销', run: () => mutate((state) => { if (!(state.readLater || []).some((item) => item.id === entry.id)) state.readLater = [...(state.readLater || []), entry]; }) });
+      break;
+    }
+    case 'read-later-to-link': {
+      const entry = config.readLater?.find((item) => item.id === id);
+      if (entry) openLinkDialog({ url: entry.url, name: entry.title, readLaterId: entry.id });
+      break;
+    }
+    case 'clear-read-later': {
+      const count = readLaterEntries().length;
+      if (!await confirmDialog('全部移除', '从稍后读移除全部 ' + count + ' 个网页？', '全部移除')) break;
+      const removed = config.readLater || [];
+      await mutate((state) => { state.readLater = []; });
+      toast('稍后读已清空', { label: '撤销', run: () => mutate((state) => { const ids = new Set((state.readLater || []).map((item) => item.id)); state.readLater = [...(state.readLater || []), ...removed.filter((item) => !ids.has(item.id))]; }) });
+      break;
+    }
     case 'clear-recent':
       usage = await usageStore.clear();
       render();
@@ -1198,14 +1299,27 @@ document.addEventListener('change', async (event) => {
     showCompanionButton: value ? '已显示角色按钮' : '已隐藏角色按钮',
     showRecent: value ? '首页将显示最近使用' : '已隐藏最近使用',
     sortFavoritesByUse: value ? '常用将按使用频率排序' : '常用将按手动顺序排列',
+    readLaterCleanup: value ? '稍后读将在加入 ' + (config.settings.readLaterDays ?? 30) + ' 天后自动清理' : '稍后读不再自动清理',
   };
   try {
-    await mutate((state) => { state.settings = { ...state.settings, [name]: value }; }, { renderPage: false });
+    // 稍后读's countdowns depend on the switch.
+    await mutate((state) => { state.settings = { ...state.settings, [name]: value }; }, { renderPage: name === 'readLaterCleanup' });
     toast(notes[name]);
   } catch (error) {
     input.checked = !value;
     toast(error.message);
   }
+});
+
+document.addEventListener('change', (event) => {
+  if (!event.target.matches('[data-read-later-days]')) return;
+  const input = event.target;
+  const days = Math.round(Number(input.value));
+  if (!Number.isInteger(days) || days < 1 || days > 365) { input.value = config.settings.readLaterDays ?? 30; toast('请填写 1 到 365 之间的天数'); return; }
+  const removed = (config.readLater || []).length - pruneReadLater(config.readLater || [], { ...config.settings, readLaterDays: days }).length;
+  mutate((state) => { state.settings = { ...state.settings, readLaterDays: days }; })
+    .then(() => toast('已改为加入 ' + days + ' 天后自动清理' + (removed > 0 ? '，' + removed + ' 个更早加入的网页已清理' : '')))
+    .catch((error) => toast(error.message));
 });
 
 document.addEventListener('change', (event) => {

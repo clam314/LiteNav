@@ -47,7 +47,9 @@ export function createServerSyncChannel({ url, password = '', fetchImpl = global
   }
 
   const shape = (state) => ({
-    document: { categories: state.categories, links: state.links, settings: state.settings, trash: state.trash || [], prefs: state.prefs ?? null },
+    // A server without 稍后读 (older than it) leaves readLater out: the merge then keeps this device's.
+    document: { categories: state.categories, links: state.links, settings: state.settings, trash: state.trash || [], prefs: state.prefs ?? null,
+      ...(Array.isArray(state.readLater) ? { readLater: state.readLater } : {}) },
     // A server's copy counts as edited once anything saved it.
     editedAt: state.updatedAt || null, configEditedAt: state.updatedAt || null, writtenAt: state.updatedAt || null, deviceId: null, bytes: 0,
   });

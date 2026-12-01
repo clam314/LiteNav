@@ -73,7 +73,8 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
       if (remote && mode === 'merge' && ownData && !remoteEdited) mode = 'local';
       let merged;
       if (!remote || mode === 'local') merged = local.document;
-      else if (mode === 'remote') merged = { ...remote.document, prefs: remote.document.prefs ?? local.document.prefs };
+      // A copy from a build or server without 稍后读 has none to take: this one's stays.
+      else if (mode === 'remote') merged = { ...remote.document, prefs: remote.document.prefs ?? local.document.prefs, readLater: remote.document.readLater ?? local.document.readLater };
       else {
         const result = mergeDocuments(meta.base, local.document, remote.document, { preferLocal: later(local.editedAt, remote.editedAt) });
         merged = result.document;

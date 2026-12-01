@@ -49,7 +49,7 @@ export function parsePage(html, pageUrl) {
     icon = resolve(base, href);
     if (icon) break;
   }
-  return { name: (siteName.trim() || title).slice(0, 120), icon: icon || resolve(pageUrl, '/favicon.ico') };
+  return { name: (siteName.trim() || title).slice(0, 120), title: title.slice(0, 300), icon: icon || resolve(pageUrl, '/favicon.ico') };
 }
 
 // The charset a page declares: the Content-Type header, else a <meta> in its first bytes.
