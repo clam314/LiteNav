@@ -4,10 +4,13 @@ import { icon } from './icons.js';
 import * as core from './tools-core.js';
 import * as gw from './gongwen-core.js';
 import * as tt from './text-tools.js';
+import * as st from './secret-tools.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const STORAGE_KEY = 'litenav.tools.v1';
 const MAX_SAVED_INPUT = 200_000;
+// 密码生成 keeps what was copied or saved here, in this browser only.
+const SECRETS_KEY = 'litenav.secrets.v1';
 
 export const TOOLS = [
   { id: 'clean', group: 'text', name: '文本清洗', title: '文本清洗与格式规范', icon: 'wand', desc: '清理从 AI 回答、PDF 或网页复制来的文字：去掉 Markdown 符号和不可见字符，合并 PDF 断行，统一中文标点，删除多余空格（不会添加空格）。' },
@@ -18,6 +21,7 @@ export const TOOLS = [
   { id: 'sql', group: 'data', name: 'SQL 格式化', title: 'SQL 格式化与美化', icon: 'database', desc: '把日志里复制的单行 SQL 排成关键字大写、层次清晰的格式，也能压缩回一行。' },
   { id: 'convert', group: 'data', name: 'JSON ⇄ YAML', title: 'JSON ⇄ YAML 互转', icon: 'swap', desc: '双向转换 Kubernetes、Docker Compose 等配置；多文档 YAML 会转换为 JSON 数组。' },
   { id: 'time', group: 'util', name: '时间戳转换', title: '时间戳与日期转换', icon: 'clock', desc: '输入时间戳或日期，自动识别秒、毫秒、微秒级时间戳，并按所选时区换算。' },
+  { id: 'secret', group: 'util', name: '密码生成', title: '密码、Token 与密钥生成', icon: 'key', desc: '用浏览器的加密随机数生成高强度密码、API Token、密钥和 UUID。复制或保存过的值只存在这台电脑的浏览器里，默认 7 天后自动删除，也可以保留 30 天或永久。' },
   { id: 'url', group: 'util', name: 'URL 编解码', title: 'URL 编码与解码', icon: 'link', desc: '转换链接中的中文与特殊字符，并拆解查询参数，告别乱码。' },
   { id: 'text', group: 'text', name: '文本去重', title: '文本去重与空行清理', icon: 'filter', desc: '粘贴一批文本、IP 或 ID，一键去除重复项、首尾空格与空行，还可以排序。' },
   { id: 'gongwen', group: 'text', name: '汇报排版', title: '汇报文档格式排版', icon: 'gongwen', desc: '上传 Word（.docx）文档或粘贴文稿，统一 A4 版心、标题层级、仿宋/楷体/小标宋与表格样式，支持“一是”至“十是”加粗、Times 西文中文标点保护与未闭合引号检测。' },
@@ -36,6 +40,7 @@ const DEFAULTS = {
   count: {},
   diff: { view: 'merged', ignoreWhitespace: false, ignorePunct: false, ignoreCase: false, changedOnly: false },
   gongwen: { ...gw.DEFAULT_GONGWEN_OPTIONS },
+  secret: { ...st.SECRET_DEFAULTS },
 };
 
 const SAMPLES = {
@@ -69,6 +74,8 @@ let lastOutput = '';
 let treeValues = [];
 let notify = () => {};
 let gwLoadSeq = 0;
+// The values on screen, kept until the options change or 重新生成.
+const secretState = { values: [], signature: '', error: null, revealed: new Set() };
 const gwState = {
   mode: 'structure',
   sourceKind: null,
@@ -126,6 +133,7 @@ const seg = (name, value, options, label) => '<div class="seg" role="group" aria
 const select = (name, value, options, label) => '<label class="tool-select"><span>' + label + '</span><select class="form-select" data-opt="' + name + '">' +
   options.map(([key, text]) => '<option value="' + esc(key) + '"' + (key === value ? ' selected' : '') + '>' + esc(text) + '</option>').join('') + '</select></label>';
 const check = (name, value, label) => '<label class="tool-check"><input type="checkbox" data-opt="' + name + '"' + (value ? ' checked' : '') + '>' + label + '</label>';
+const numberInput = (name, value, min, max, label) => '<label class="tool-select tool-number"><span>' + label + '</span><input type="number" class="form-input" data-opt="' + name + '" value="' + esc(value) + '" min="' + min + '" max="' + max + '" step="1" inputmode="numeric"></label>';
 const indentSelect = (value, tab = true) => select('indent', value, [['2', '2 空格'], ['4', '4 空格'], ...(tab ? [['tab', 'Tab']] : [])], '缩进');
 const smallButton = (cmd, label, iconName) => '<button type="button" class="btn btn-ghost btn-small" data-cmd="' + cmd + '">' + (iconName ? icon(iconName, 14) : '') + label + '</button>';
 
@@ -194,6 +202,29 @@ function bodyMarkup(id) {
         select('split', o.split, [['line', '按行'], ['smart', '按空格 / 逗号 / 分号']], '拆分') +
         select('sort', o.sort, [['none', '保持原顺序'], ['asc', '升序'], ['desc', '降序']], '排序')) +
         panes({ inputLabel: '输入文本', outputLabel: '清理结果', placeholder: '每行一项，例如一批 IP、ID 或关键词' });
+    case 'secret': {
+      const kindControls = {
+        password: numberInput('length', o.length, 4, 256, '长度') +
+          st.CHAR_CLASSES.map(([key, label]) => check(key, o[key], label)).join('') +
+          (o.symbols ? select('symbolSet', o.symbolSet, [['common', '常用 ' + st.SYMBOL_SETS.common], ['safe', '配置文件安全 ' + st.SYMBOL_SETS.safe], ['all', '全部 ASCII 符号']], '符号范围') : '') +
+          check('noAmbiguous', o.noAmbiguous, '排除易混字符（0 O 1 l I）'),
+        token: select('tokenFormat', o.tokenFormat, Object.entries(st.TOKEN_FORMATS).map(([key, [label]]) => [key, label]), '字符') + numberInput('tokenLength', o.tokenLength, 4, 512, '长度'),
+        key: select('keyBits', o.keyBits, st.KEY_BITS.map((bits) => [bits, bits + ' 位（' + bits / 8 + ' 字节）']), '长度') +
+          select('keyEncoding', o.keyEncoding, Object.entries(st.KEY_ENCODINGS), '编码') +
+          '<span class="tool-hint">可用作 JWT、AES、Session 等密钥</span>',
+        uuid: '<span class="tool-hint">版本 4（随机），常用作数据库主键或请求 ID</span>',
+      }[o.kind] ?? '';
+      return '<div class="tool-controls">' + seg('kind', o.kind, Object.entries(st.KIND_NAMES), '类型') + kindControls + '</div>' +
+        '<div class="tool-controls secret-controls">' + select('count', o.count, [['1', '1 个'], ['5', '5 个'], ['10', '10 个'], ['20', '20 个']], '数量') +
+        select('retention', o.retention, st.RETENTIONS, '复制后在本机保存') +
+        '<span class="tool-controls-spacer"></span>' + smallButton('secret-regen', '重新生成', 'refresh') + '</div>' +
+        '<div class="tool-pane secret-pane"><div class="pane-head"><span class="pane-title">生成结果</span><span class="pane-tools">' +
+        smallButton('secret-save', '保存', 'bookmark') + smallButton('copy', '复制', 'copy') + '</span></div><div class="secret-list" data-output></div></div>' +
+        '<div class="tool-status" data-status role="status" aria-live="polite"></div>' +
+        '<div class="tool-pane secret-pane secret-history"><div class="pane-head"><span class="pane-title" data-secret-count>已保存</span><span class="pane-tools">' +
+        '<span class="pane-meta">只保存在这台电脑的浏览器里，不会同步或上传</span>' + smallButton('secret-clear-history', '全部删除', 'trash') + '</span></div>' +
+        '<div class="secret-list" data-secret-history></div></div>';
+    }
     case 'time':
       return '<div class="time-now" aria-label="当前时间">' +
         ['seconds', 'milliseconds', 'datetime'].map((key) => '<div class="now-item"><span class="now-label">' + ({ seconds: '当前秒级时间戳', milliseconds: '当前毫秒级时间戳', datetime: '当前时间' })[key] + '</span><code class="now-value" data-now="' + key + '"></code>' +
@@ -858,6 +889,10 @@ function run(root) {
     runGongwen(view);
     return;
   }
+  if (id === 'secret') {
+    runSecret(view);
+    return;
+  }
   const source = id === 'diff' ? { a: state.inputs['diff:a'] ?? '', b: state.inputs['diff:b'] ?? '' } : state.inputs[id] ?? '';
   const options = state.options[id];
   const output = view.querySelector('[data-output]');
@@ -971,8 +1006,8 @@ function expandTree(view) {
 // Events
 // ---------------------------------------------------------------------------
 
-async function copyText(text) {
-  if (!text) { notify('没有可复制的内容'); return; }
+async function copyText(text, message = '已复制到剪贴板') {
+  if (!text) { notify('没有可复制的内容'); return false; }
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -984,9 +1019,10 @@ async function copyText(text) {
     area.select();
     const ok = document.execCommand('copy');
     area.remove();
-    if (!ok) { notify('复制失败，请手动选择内容复制'); return; }
+    if (!ok) { notify('复制失败，请手动选择内容复制'); return false; }
   }
-  notify('已复制到剪贴板');
+  notify(message);
+  return true;
 }
 
 function currentView() {
@@ -1045,6 +1081,10 @@ function locate(view, line, column) {
 
 function handleCommand(view, button) {
   const id = view.dataset.tool;
+  if (id === 'secret') {
+    handleSecretCommand(view, button);
+    return;
+  }
   if (id === 'gongwen') {
     switch (button.dataset.cmd) {
       case 'gw-upload':
@@ -1128,6 +1168,164 @@ function handleCommand(view, button) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// 密码生成
+// ---------------------------------------------------------------------------
+
+// Read afresh each time: several new-tab pages may be open at once.
+function readSecrets() {
+  let entries = [];
+  try { entries = JSON.parse(localStorage.getItem(SECRETS_KEY) || '[]'); } catch { /* Unreadable: start over. */ }
+  const raw = Array.isArray(entries) ? entries.length : 0;
+  const kept = st.pruneHistory(entries, Date.now());
+  if (kept.length !== raw) writeSecrets(kept);
+  return kept;
+}
+
+function writeSecrets(entries) {
+  try {
+    if (entries.length) localStorage.setItem(SECRETS_KEY, JSON.stringify(entries));
+    else localStorage.removeItem(SECRETS_KEY);
+    return true;
+  } catch {
+    notify('无法保存：浏览器禁止了本地存储');
+    return false;
+  }
+}
+
+function updateSecrets(view, change) {
+  const ok = writeSecrets(change(readSecrets()));
+  renderSecretHistory(view);
+  return ok;
+}
+
+const retentionText = (retention) => (retention === 'forever' ? '永久保存在本机' : '在本机保存 ' + retention + ' 天');
+
+function saveSecrets(view, values) {
+  const o = state.options.secret;
+  return updateSecrets(view, (entries) => st.addToHistory(entries, values, {
+    kind: st.describeSecret(o), retention: o.retention, now: Date.now(), makeId: () => st.generateUuid(),
+  }));
+}
+
+function runSecret(view, { regenerate = false } = {}) {
+  const o = state.options.secret;
+  const { retention, ...made } = o;
+  const signature = JSON.stringify(made);
+  if (regenerate || signature !== secretState.signature || (!secretState.values.length && !secretState.error)) {
+    secretState.signature = signature;
+    try {
+      secretState.values = st.generateSecrets(o);
+      secretState.error = null;
+    } catch (error) {
+      secretState.values = [];
+      secretState.error = error.message;
+    }
+  }
+  const output = view.querySelector('[data-output]');
+  if (secretState.error) {
+    lastOutput = '';
+    output.innerHTML = '<div class="secret-empty">' + esc(secretState.error) + '</div>';
+    setStatus(view, { kind: 'error', text: secretState.error });
+  } else {
+    lastOutput = secretState.values.join('\n');
+    output.innerHTML = secretState.values.map((value, index) => '<div class="secret-item"><code class="secret-value">' + esc(value) + '</code>' +
+      '<button type="button" class="icon-button" data-cmd="secret-copy" data-index="' + index + '" aria-label="复制第 ' + (index + 1) + ' 个" title="复制">' + icon('copy', 15) + '</button></div>').join('');
+    const bits = st.entropyBits(o);
+    setStatus(view, { kind: 'ok', text: '约 ' + Math.floor(bits) + ' 位随机性 · ' + st.strengthLabel(bits) + ' · 复制或保存后' + retentionText(retention) });
+  }
+  renderSecretHistory(view);
+}
+
+function renderSecretHistory(view) {
+  const list = view.querySelector('[data-secret-history]');
+  if (!list) return;
+  const entries = readSecrets();
+  const now = Date.now();
+  view.querySelector('[data-secret-count]').textContent = entries.length ? '已保存（' + entries.length + '）' : '已保存';
+  view.querySelector('[data-cmd="secret-clear-history"]').disabled = !entries.length;
+  const focused = document.activeElement?.dataset?.secretNote;
+  if (!entries.length) {
+    list.innerHTML = '<div class="secret-empty">复制或保存过的值会出现在这里，到期后自动删除</div>';
+    return;
+  }
+  const when = (time) => new Date(time).toLocaleString('zh-CN', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  list.innerHTML = entries.map((entry) => {
+    const shown = secretState.revealed.has(entry.id);
+    const current = st.retentionOf(entry);
+    return '<div class="secret-entry">' +
+      '<div class="secret-entry-main"><code class="secret-value' + (shown ? '' : ' is-masked') + '">' + esc(shown ? entry.value : st.maskSecret(entry.value)) + '</code>' +
+      '<span class="secret-actions">' +
+      '<button type="button" class="icon-button" data-cmd="secret-reveal" data-id="' + esc(entry.id) + '" aria-pressed="' + shown + '" aria-label="' + (shown ? '隐藏' : '显示') + '" title="' + (shown ? '隐藏' : '显示') + '">' + icon(shown ? 'eye-off' : 'eye', 15) + '</button>' +
+      '<button type="button" class="icon-button" data-cmd="secret-copy-saved" data-id="' + esc(entry.id) + '" aria-label="复制" title="复制">' + icon('copy', 15) + '</button>' +
+      '<button type="button" class="icon-button" data-cmd="secret-delete" data-id="' + esc(entry.id) + '" aria-label="删除" title="删除">' + icon('trash', 15) + '</button></span></div>' +
+      '<div class="secret-entry-meta">' +
+      '<input class="form-input secret-note" data-secret-note="' + esc(entry.id) + '" value="' + esc(entry.note) + '" maxlength="80" placeholder="备注用途，例如 NAS 管理员密码" aria-label="备注">' +
+      '<span class="secret-info">' + esc(entry.kind || '') + ' · ' + when(entry.createdAt) + '</span>' +
+      '<span class="secret-left' + (entry.expiresAt !== null && entry.expiresAt - now < 86_400_000 ? ' is-soon' : '') + '">' + st.remainingText(entry, now) + '</span>' +
+      '<label class="tool-select secret-keep"><span>保留</span><select class="form-select" data-secret-retention="' + esc(entry.id) + '">' +
+      (current ? '' : '<option value="" selected>自定义</option>') +
+      st.RETENTIONS.map(([key, label]) => '<option value="' + key + '"' + (key === current ? ' selected' : '') + '>' + (key === 'forever' ? label : label + (key === current ? '' : '（从现在起）')) + '</option>').join('') +
+      '</select></label></div></div>';
+  }).join('');
+  if (focused) list.querySelector('[data-secret-note="' + CSS.escape(focused) + '"]')?.focus();
+}
+
+function changeSecretEntry(view, control) {
+  if (control.dataset.secretNote) {
+    const id = control.dataset.secretNote;
+    const note = control.value.trim().slice(0, 80);
+    updateSecrets(view, (entries) => entries.map((entry) => (entry.id === id ? { ...entry, note } : entry)));
+    return;
+  }
+  const id = control.dataset.secretRetention;
+  if (!control.value) return;
+  updateSecrets(view, (entries) => st.setRetention(entries, id, control.value, Date.now()));
+  notify(control.value === 'forever' ? '已改为永久保存' : '已改为从现在起保存 ' + control.value + ' 天');
+}
+
+async function handleSecretCommand(view, button) {
+  const { cmd, id } = button.dataset;
+  const entry = id ? readSecrets().find((item) => item.id === id) : null;
+  switch (cmd) {
+    case 'secret-regen':
+      runSecret(view, { regenerate: true });
+      break;
+    case 'copy':
+    case 'secret-copy': {
+      const values = cmd === 'copy' ? secretState.values : [secretState.values[Number(button.dataset.index)]].filter(Boolean);
+      if (!values.length) { notify('没有可复制的内容'); break; }
+      const message = '已复制' + (values.length > 1 ? ' ' + values.length + ' 个' : '') + '，' + retentionText(state.options.secret.retention);
+      if (await copyText(values.join('\n'), message)) saveSecrets(view, values);
+      break;
+    }
+    case 'secret-save':
+      if (secretState.values.length && saveSecrets(view, secretState.values)) notify('已保存，' + retentionText(state.options.secret.retention));
+      break;
+    case 'secret-reveal':
+      if (secretState.revealed.has(id)) secretState.revealed.delete(id); else secretState.revealed.add(id);
+      renderSecretHistory(view);
+      break;
+    case 'secret-copy-saved':
+      if (entry) copyText(entry.value);
+      break;
+    case 'secret-delete':
+      if (entry && confirm('删除这条保存的' + (entry.note ? '「' + entry.note + '」' : '值') + '？删除后无法找回。')) {
+        secretState.revealed.delete(id);
+        updateSecrets(view, (entries) => entries.filter((item) => item.id !== id));
+      }
+      break;
+    case 'secret-clear-history': {
+      const count = readSecrets().length;
+      if (count && confirm('删除全部 ' + count + ' 条保存的值？删除后无法找回。')) {
+        secretState.revealed.clear();
+        updateSecrets(view, () => []);
+      }
+      break;
+    }
+  }
+}
+
 let bound = false;
 function bindEvents() {
   if (bound) return;
@@ -1189,6 +1387,11 @@ function bindEvents() {
       if (file) loadGongwenFile(file, fileInput.closest('.tools-view'));
       return;
     }
+    const secretControl = event.target.closest?.('.tools-view [data-secret-retention], .tools-view [data-secret-note]');
+    if (secretControl) {
+      changeSecretEntry(secretControl.closest('.tools-view'), secretControl);
+      return;
+    }
     const roleSelect = event.target.closest?.('.tools-view [data-gw-role]');
     if (roleSelect) {
       const view = roleSelect.closest('.tools-view');
@@ -1222,6 +1425,12 @@ function bindEvents() {
     if (!file) return;
     event.preventDefault();
     loadGongwenFile(file, view);
+  });
+  // Another tab saved or deleted a value.
+  window.addEventListener('storage', (event) => {
+    if (event.key !== SECRETS_KEY) return;
+    const view = currentView();
+    if (view?.dataset.tool === 'secret') renderSecretHistory(view);
   });
   // `toggle` does not bubble, so listen in the capture phase.
   document.addEventListener('toggle', (event) => {
