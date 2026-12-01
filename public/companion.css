@@ -356,3 +356,10 @@ body[data-hide-companion-button] .companion-controls { display: none; }
 .companion-offline-button:hover:not(:disabled) { background: var(--cm-ffffff1a); }
 .companion-offline-button:disabled { opacity: .55; cursor: default; }
 .companion-offline-summary { color: var(--cm-74829b); font-size: 11px; line-height: 1.6; }
+
+/* 浅色外观: a Live2D scene's painted top edge fades into the page (see
+   companion-live2d-player.js); on the dark page it already blends in. */
+:root[data-theme="light"] .live2d-player[data-scene] {
+  -webkit-mask-image: linear-gradient(180deg, transparent var(--scene-fade-from), #000 var(--scene-fade-to));
+  mask-image: linear-gradient(180deg, transparent var(--scene-fade-from), #000 var(--scene-fade-to));
+}

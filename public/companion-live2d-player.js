@@ -3,7 +3,7 @@
 // Cubism 2.1 runtime. The player mirrors the parts of SpinePlayer the
 // companion uses: dom, pause(), play(), stopRendering(), dispose() and
 // context.gl.
-import { live2dArtBounds, placeLive2D, backgroundBand, createActionOrder, withLive2DFiles, gazeFocus, reactionFraming,
+import { live2dArtBounds, placeLive2D, backgroundBand, opacityMask, createActionOrder, withLive2DFiles, gazeFocus, reactionFraming,
   isCubism2 } from './companion-live2d.js';
 
 // What the player reads from a model, the same way for both runtimes:
@@ -315,6 +315,19 @@ export async function createLive2DPlayer({ PIXI, live2d, layer, settings, plan, 
       const fade = left > 0 ? `linear-gradient(90deg, transparent ${left.toFixed(1)}px, #000 ${(left + CANVAS_FADE).toFixed(1)}px)` : '';
       canvas.style.webkitMaskImage = fade;
       canvas.style.maskImage = fade;
+      // A scene's background often ends in a painted top edge (clouds, a
+      // night sky) that a dark page hides and a light one shows as a hard
+      // dark block: 浅色外观 fades from the top of the art to where the
+      // background is solid (companion.css).
+      const artTop = Number.isFinite(bounds?.minY) ? bounds.minY * spot.scale + spot.y : null;
+      const solidTop = cover ? cover.minY * spot.scale + spot.y : null;
+      if (artTop !== null && solidTop !== null && solidTop - artTop > 8) {
+        dom.dataset.scene = '';
+        dom.style.setProperty('--scene-fade-from', Math.max(0, artTop).toFixed(1) + 'px');
+        dom.style.setProperty('--scene-fade-to', solidTop.toFixed(1) + 'px');
+      } else {
+        delete dom.dataset.scene;
+      }
     };
     // smooth moves there over GLIDE_SECONDS (a display switch); a resize jumps.
     const place = (smooth = false) => {
@@ -392,20 +405,9 @@ export async function createLive2DPlayer({ PIXI, live2d, layer, settings, plan, 
     // keeps its plain framing.
     try {
       const head = findHead();
-      const width = app.renderer.view.width;
-      const height = app.renderer.view.height;
-      const pixels = app.renderer.plugins.extract.pixels();
       const columns = 96;
       const rows = 96;
-      const mask = new Uint8Array(columns * rows);
-      for (let row = 0; row < rows; row++) {
-        // The pixels come bottom row first, as WebGL reads them.
-        const y = height - 1 - Math.min(height - 1, Math.floor((row + 0.5) * height / rows));
-        for (let column = 0; column < columns; column++) {
-          const x = Math.min(width - 1, Math.floor((column + 0.5) * width / columns));
-          mask[row * columns + column] = pixels[(y * width + x) * 4 + 3];
-        }
-      }
+      const mask = opacityMask(app.renderer.plugins.extract.pixels(), app.renderer.view.width, app.renderer.view.height, columns, rows);
       const railHeight = dom.clientHeight;
       const band = head ? backgroundBand(mask, columns, rows, { keep: (head.top * model.scale.y + model.y) / railHeight }) : null;
       if (band) {

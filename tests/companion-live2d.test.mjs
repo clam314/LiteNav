@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { costumeKey } from '../public/companion-model.js';
 import {
-  live2dMotionPlan, live2dMotions, isCubism2, live2dGeneration, live2dFiles, withLive2DFiles, live2dArtBounds, placeLive2D, backgroundBand, MAX_COVER_ZOOM, orderMotionCurves, createActionOrder, gazeFocus, reactionFraming,
+  live2dMotionPlan, live2dMotions, isCubism2, live2dGeneration, live2dFiles, withLive2DFiles, live2dArtBounds, placeLive2D, backgroundBand, opacityMask, MAX_COVER_ZOOM, orderMotionCurves, createActionOrder, gazeFocus, reactionFraming,
 } from '../public/companion-live2d.js';
 
 const motion = name => [{ File: `motions/${name}.motion3.json` }];
@@ -333,4 +333,17 @@ test('motion curves are read in the order the framework expects, all of them kep
   assert.equal(orderMotionCurves(tidy), tidy, 'a motion already in order is passed on as it is');
   assert.deepEqual(orderMotionCurves({ Curves: [curve('Other', 'X'), curve('Parameter', 'A')] }).Curves.map(c => c.Id), ['A', 'X']);
   for (const value of [null, {}, { Curves: 'x' }]) assert.equal(orderMotionCurves(value), value);
+});
+
+test('the frame read back is sampled alike on standard and high-density screens', () => {
+  // A 4 × 4 canvas, bottom row first: only its top row (the last one read) is opaque.
+  const frame = (width, height, stride) => {
+    const pixels = new Uint8Array(stride * (height * stride / width) * 4);
+    for (let x = 0; x < width; x++) pixels[((height - 1) * stride + x) * 4 + 3] = 255;
+    return pixels;
+  };
+  const expected = [255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  assert.deepEqual([...opacityMask(frame(4, 4, 4), 4, 4, 4, 4)], expected);
+  // devicePixelRatio 2: PixiJS hands back 8 × 8 with the frame in its first rows and columns.
+  assert.deepEqual([...opacityMask(frame(4, 4, 8), 4, 4, 4, 4)], expected);
 });

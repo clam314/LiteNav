@@ -179,6 +179,24 @@ export function placeLive2D(bounds, rail, space, fallback, cover = null) {
   return { scale: banded, x: x + anchor * plain - anchor * banded, y: -cover.minY * banded };
 }
 
+// The opacity of a frame read back from WebGL (RGBA, bottom row first) at
+// columns × rows points, top row first, for backgroundBand. width × height is
+// the canvas. On a high-density screen (devicePixelRatio 2) PixiJS reads back
+// a buffer twice as wide and tall with the frame in its first rows and
+// columns, so the buffer is stepped through by its own row length.
+export function opacityMask(pixels, width, height, columns, rows) {
+  const stride = Math.round(width * (Math.sqrt(pixels.length / 4 / (width * height)) || 1));
+  const mask = new Uint8Array(columns * rows);
+  for (let row = 0; row < rows; row++) {
+    const y = height - 1 - Math.min(height - 1, Math.floor((row + 0.5) * height / rows));
+    for (let column = 0; column < columns; column++) {
+      const x = Math.min(width - 1, Math.floor((column + 0.5) * width / columns));
+      mask[row * columns + column] = pixels[(y * stride + x) * 4 + 3] ?? 0;
+    }
+  }
+  return mask;
+}
+
 // Where a scene's background lies on the rail, from the first frame drawn at
 // the plain framing: mask holds its opacity (0–255), columns × rows, top row
 // first. Only the part of the rail the navigation leaves visible counts (from
