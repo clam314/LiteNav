@@ -2,13 +2,19 @@ name: Chrome extension
 
 # Builds the Chrome extension after every change on main and publishes the
 # zip as the extension-latest release, replacing the previous build, so its
-# download link never changes. Catalog refreshes are pushed with the workflow
-# token, which starts no workflows: companion-catalogs.yml starts this one.
+# download link never changes. The weekly catalog refreshes are pushed with
+# the workflow token, which starts no workflows, and do not start this one:
+# the extension reads newer catalogs from main by itself, and the next build
+# for a code change bundles them.
 on:
   push:
     branches: [main]
     paths:
       - 'public/**'
+      # The weekly catalogs alone are no reason for a new build (see above).
+      - '!public/companion/catalog.json'
+      - '!public/companion/bd2-performances.json'
+      - '!public/companion/*/catalog.json'
       - 'extension/**'
       - 'seed.json'
       - 'LICENSE'
