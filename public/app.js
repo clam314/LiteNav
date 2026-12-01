@@ -99,7 +99,11 @@ const opensNewTab = () => config?.settings?.openInNewTab !== false;
 const linkTarget = () => opensNewTab() ? ' target="_blank" rel="noopener noreferrer"' : ' rel="noreferrer"';
 function applyDisplaySettings() {
   document.body.toggleAttribute('data-hide-companion-button', config?.settings?.showCompanionButton === false);
+  // 外观 (theme-boot.js applied the one last seen here before the page painted).
+  globalThis.litenavTheme?.set(config?.settings?.theme || 'dark');
 }
+
+const THEME_CHOICES = [['dark', '深色'], ['light', '浅色'], ['system', '跟随系统']];
 
 function mutate(change, { renderPage = true } = {}) {
   const perform = async () => {
@@ -380,7 +384,10 @@ function servicesMarkup() {
 function displaySettingsMarkup() {
   const row = (name, title, hint, fallback = true) => '<label class="setting-switch"><span class="setting-switch-copy"><span class="setting-switch-title">' + title + '</span><span class="field-hint">' + hint + '</span></span>' +
     '<input class="switch-input" type="checkbox" role="switch" data-setting="' + name + '"' + ((config.settings[name] ?? fallback) ? ' checked' : '') + '></label>';
+  const theme = config.settings.theme || 'dark';
   return '<section class="settings-section"><div class="section-heading">' + icon('grid', 22) + '<h2>显示</h2></div><div class="settings-card setting-switches">' +
+    '<div class="setting-switch setting-choice"><span class="setting-switch-copy"><span class="setting-switch-title" id="theme-label">外观</span><span class="field-hint">跟随系统时，会随电脑的浅色、深色模式自动切换。开启云同步时各台设备一起改。</span></span>' +
+    '<div class="seg theme-seg" role="radiogroup" aria-labelledby="theme-label">' + THEME_CHOICES.map(([key, label]) => '<button type="button" class="seg-btn' + (key === theme ? ' is-active' : '') + '" role="radio" aria-checked="' + (key === theme) + '" data-action="set-theme" data-theme-choice="' + key + '">' + label + '</button>').join('') + '</div></div>' +
     row('openInNewTab', '在新标签页打开网站', '关闭后，网址和服务在当前页面打开。') +
     row('showCompanionButton', '显示角色按钮', '关闭后右下角的角色设置按钮不再显示，角色本身按原有设置继续显示；需要调整角色时重新打开这里。') +
     row('showRecent', '显示最近使用', '首页列出最近打开过的网址（不含常用）。打开记录只保存在这台电脑的浏览器里。') +
@@ -1120,6 +1127,21 @@ async function handleAction(button) {
       await mutate((state) => { state.trash = []; });
       toast('回收站已清空');
       break;
+    case 'set-theme': {
+      const next = button.dataset.themeChoice;
+      const previous = config.settings.theme || 'dark';
+      if (next === previous) break;
+      // At once; the setting follows.
+      globalThis.litenavTheme?.set(next);
+      try {
+        await mutate((state) => { state.settings = { ...state.settings, theme: next }; });
+        toast('外观已改为' + THEME_CHOICES.find(([key]) => key === next)[1]);
+      } catch (error) {
+        globalThis.litenavTheme?.set(previous);
+        throw error;
+      }
+      break;
+    }
     case 'add-read-later': openReadLaterDialog(); break;
     case 'remove-read-later': {
       const entry = config.readLater?.find((item) => item.id === id);

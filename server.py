@@ -42,10 +42,11 @@ AUTH_PAGE = (
 # Text files at least this large are sent gzip-compressed when the browser accepts it.
 GZIP_MIN_SIZE = 1024
 DEFAULT_SETTINGS = {"checkInterval": 60, "failureThreshold": 3, "timeout": 5, "openInNewTab": True, "showCompanionButton": True,
-                    "showRecent": True, "sortFavoritesByUse": False, "readLaterCleanup": True, "readLaterDays": 30}
+                    "showRecent": True, "sortFavoritesByUse": False, "readLaterCleanup": True, "readLaterDays": 30, "theme": "dark"}
 # 回收站: deleted sites and services, kept this long and no more than this many.
 TRASH_DAYS = 30
 TRASH_LIMIT = 200
+THEMES = ("dark", "light", "system")
 # 稍后读: pages kept to read later, no more than this many.
 READ_LATER_LIMIT = 300
 LOG = logging.getLogger("litenav")
@@ -213,7 +214,11 @@ def validate_state(value: object) -> dict:
         # 稍后读: pages added more than readLaterDays ago go, when cleanup is on.
         "readLaterCleanup": switch(supplied_settings.get("readLaterCleanup", True), "稍后读自动清理"),
         "readLaterDays": integer(supplied_settings.get("readLaterDays", 30), "稍后读保留天数", 1, 365),
+        # 外观: dark (as before), light, or whatever the system uses.
+        "theme": supplied_settings.get("theme", "dark"),
     }
+    if settings["theme"] not in THEMES:
+        raise APIError("外观设置不正确")
     read_later = value.get("readLater")
     # Always present, empty included, so sync can tell a server that keeps
     # 稍后读 from an older one that does not.

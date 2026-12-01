@@ -10,7 +10,8 @@ export class StateError extends Error {
 }
 
 export const DEFAULT_SETTINGS = Object.freeze({ checkInterval: 60, failureThreshold: 3, timeout: 5, openInNewTab: true, showCompanionButton: true,
-  showRecent: true, sortFavoritesByUse: false, readLaterCleanup: true, readLaterDays: 30 });
+  showRecent: true, sortFavoritesByUse: false, readLaterCleanup: true, readLaterDays: 30, theme: 'dark' });
+export const THEMES = ['dark', 'light', 'system'];
 // 回收站: deleted sites and services, kept this long and no more than this many.
 export const TRASH_DAYS = 30;
 export const TRASH_LIMIT = 200;
@@ -183,7 +184,10 @@ export function validateState(value) {
     // 稍后读: pages added more than readLaterDays ago go, when cleanup is on.
     readLaterCleanup: switchField(pick(supplied, 'readLaterCleanup', true), '稍后读自动清理'),
     readLaterDays: integer(pick(supplied, 'readLaterDays', 30), '稍后读保留天数', 1, 365),
+    // 外观: dark (as before), light, or whatever the system uses.
+    theme: pick(supplied, 'theme', 'dark'),
   };
+  if (!THEMES.includes(settings.theme)) throw new StateError('外观设置不正确');
   // Always present, empty included, so sync can tell a server that keeps
   // 稍后读 from an older one that does not.
   const readLater = value.readLater;
