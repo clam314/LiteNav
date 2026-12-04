@@ -62,7 +62,7 @@
 }
 .code-area::placeholder { color: var(--subtle); font-family: inherit; }
 .code-area[readonly] { color: var(--text); }
-.tools-view[data-tool="url"] .code-area { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tools-view:is([data-tool="url"], [data-tool="codec"], [data-tool="jwt"], [data-tool="hash"], [data-tool="qr"]) .code-area { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .tool-status { min-height: 20px; margin-top: 12px; display: flex; align-items: flex-start; gap: 7px; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
 .tool-status svg { width: 15px; height: 15px; margin-top: 2px; }
@@ -121,6 +121,23 @@
 .params-table td:last-child { padding: 3px 6px; }
 .params-table code { color: var(--ink); font: 12.5px/1.6 var(--mono); overflow-wrap: anywhere; }
 .params-table .muted { color: var(--subtle); }
+.params-table.is-links th:first-child { width: 110px; }
+.params-table.is-links th:last-child { width: 84px; }
+.params-table.is-links td:last-child { white-space: nowrap; }
+
+/* Short inputs, with a table below that should be in view. */
+.tools-view[data-tool="codec"] { --pane-height: clamp(180px, calc(100vh - 620px), 420px); }
+.tools-view[data-tool="jwt"] { --pane-height: clamp(280px, calc(100vh - 560px), 480px); }
+.tools-view[data-tool="qr"] { --pane-height: clamp(240px, calc(100vh - 620px), 420px); }
+.qr-drop { color: var(--text); border: 0; font: inherit; }
+.qr-drop > svg { color: var(--blue); }
+.qr-picture { height: var(--pane-height); padding: 12px; display: grid; place-items: center; background: transparent; border: 0; cursor: pointer; }
+.qr-picture img, .qr-made img { max-width: 100%; max-height: calc(var(--pane-height) - 24px); object-fit: contain; border-radius: 6px; }
+.qr-made { height: var(--pane-height); padding: 12px; display: grid; place-items: center; }
+.code-area.hash-input { height: 180px; }
+.hash-expected { flex: 1 1 320px; max-width: 620px; }
+.hash-expected .form-input { min-height: 32px; padding: 5px 9px; font: 12.5px/1.5 var(--mono); }
+.hash-results { grid-template-columns: minmax(0, 1fr); }
 
 /* Official document (GB/T 9704) formatter */
 @font-face {
@@ -439,6 +456,7 @@
   .tool-tab { min-height: 32px; padding: 5px 11px; font-size: 12.5px; }
   .tool-controls { gap: 8px 10px; }
   .tool-controls-spacer { display: none; }
+  .params-table.is-links :is(th, td):first-child { display: none; }
 }
 
 /* 文本与文档: prose wraps; 字数统计 and 文本对比 results */

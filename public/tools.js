@@ -5,6 +5,9 @@ import * as core from './tools-core.js';
 import * as gw from './gongwen-core.js';
 import * as tt from './text-tools.js';
 import * as st from './secret-tools.js';
+import * as cd from './codec-tools.js';
+import * as qr from './qr-core.js';
+import { readQrCodes } from './qr-reader.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const STORAGE_KEY = 'litenav.tools.v1';
@@ -20,13 +23,18 @@ export const TOOLS = [
   { id: 'yaml', group: 'data', name: 'YAML 格式化', title: 'YAML 格式化与校验', icon: 'file', desc: '统一缩进并检查语法错误，注释、引号和原有写法保持不变，支持多文档。' },
   { id: 'sql', group: 'data', name: 'SQL 格式化', title: 'SQL 格式化与美化', icon: 'database', desc: '把日志里复制的单行 SQL 排成关键字大写、层次清晰的格式，也能压缩回一行。' },
   { id: 'convert', group: 'data', name: 'JSON ⇄ YAML', title: 'JSON ⇄ YAML 互转', icon: 'swap', desc: '双向转换 Kubernetes、Docker Compose 等配置；多文档 YAML 会转换为 JSON 数组。' },
+  { id: 'codec', group: 'codec', name: '编码解码', title: '编码识别与解码', icon: 'unlock', desc: '粘贴看不懂的内容，自动认出 Base64、十六进制、Unicode、摩斯密码、迅雷链接、核心价值观编码等，套了几层就解几层，并列出里面的链接；也可以反过来编码。' },
+  { id: 'qr', group: 'codec', name: '二维码', title: '二维码识别与生成', icon: 'qr', desc: '粘贴截图或选择图片，读出里面的二维码，不用掏手机扫；一张图里有几个就读几个。也可以把链接或文字生成二维码。' },
+  { id: 'jwt', group: 'codec', name: 'JWT 解析', title: 'JWT 解析', icon: 'ticket', desc: '查看登录令牌里的 Header 和 Payload，并把签发、过期时间换算成本地时间。只读取内容，不验证签名。' },
+  { id: 'hash', group: 'codec', name: '哈希计算', title: '哈希计算与校验', icon: 'fingerprint', desc: '一次算出文本的 MD5、SHA-1、SHA-256、SHA-512 和 CRC32，粘贴已有的哈希值可以核对是否一致。' },
+  { id: 'radix', group: 'util', name: '进制转换', title: '进制转换', icon: 'binary', desc: '整数在二、八、十、十六、三十六进制之间换算，不限大小，不丢失精度。' },
   { id: 'time', group: 'util', name: '时间戳转换', title: '时间戳与日期转换', icon: 'clock', desc: '输入时间戳或日期，自动识别秒、毫秒、微秒级时间戳，并按所选时区换算。' },
   { id: 'secret', group: 'util', name: '密码生成', title: '密码、Token 与密钥生成', icon: 'key', desc: '用浏览器的加密随机数生成高强度密码、API Token、密钥和 UUID。复制或保存过的值只存在这台电脑的浏览器里，默认 7 天后自动删除，也可以保留 30 天或永久。' },
-  { id: 'url', group: 'util', name: 'URL 编解码', title: 'URL 编码与解码', icon: 'link', desc: '转换链接中的中文与特殊字符，并拆解查询参数，告别乱码。' },
+  { id: 'url', group: 'codec', name: 'URL 编解码', title: 'URL 编码与解码', icon: 'link', desc: '转换链接中的中文与特殊字符，并拆解查询参数，告别乱码。' },
   { id: 'text', group: 'text', name: '文本去重', title: '文本去重与空行清理', icon: 'filter', desc: '粘贴一批文本、IP 或 ID，一键去除重复项、首尾空格与空行，还可以排序。' },
   { id: 'gongwen', group: 'text', name: '汇报排版', title: '汇报文档格式排版', icon: 'gongwen', desc: '上传 Word（.docx）文档或粘贴文稿，统一 A4 版心、标题层级、仿宋/楷体/小标宋与表格样式，支持“一是”至“十是”加粗、Times 西文中文标点保护与未闭合引号检测。' },
 ];
-const GROUPS = [['text', '文本与文档'], ['data', '数据处理'], ['util', '实用工具']];
+const GROUPS = [['text', '文本与文档'], ['data', '数据处理'], ['codec', '编码解码'], ['util', '实用工具']];
 
 const DEFAULTS = {
   json: { mode: 'pretty', indent: '2', view: 'text' },
@@ -35,6 +43,11 @@ const DEFAULTS = {
   convert: { direction: 'json2yaml', indent: '2' },
   time: { zone: 'local' },
   url: { mode: 'decode', scope: 'component', plus: true, charset: 'utf-8' },
+  codec: { mode: 'decode', from: 'auto', to: 'base64', charset: 'utf-8' },
+  qr: { mode: 'read', level: 'M', size: '512' },
+  jwt: {},
+  hash: { uppercase: false, expected: '' },
+  radix: { from: 'auto' },
   text: { trim: true, removeEmpty: true, dedupe: true, ignoreCase: false, sort: 'none', split: 'line' },
   clean: { ...tt.CLEAN_DEFAULTS },
   count: {},
@@ -51,6 +64,12 @@ const SAMPLES = {
   yaml2json: 'services:\n  web:\n    image: nginx:1.27\n    ports:\n      - "8080:80"\n    restart: unless-stopped\n    healthcheck:\n      test: ["CMD", "curl", "-f", "http://localhost"]\n      interval: 30s\n',
   urlDecode: 'https://www.example.com/search?q=%E8%BD%BB%E8%88%AA%20LiteNav&lang=zh-CN&tags=%E5%AF%BC%E8%88%AA%2C%E5%B7%A5%E5%85%B7',
   urlEncode: 'https://www.example.com/search?q=轻航 LiteNav&tags=导航,工具',
+  codecDecode: '资源在这：dGh1bmRlcjovL1FVRm9kSFJ3Y3pvdkwzZDNkeTVsZUdGdGNHeGxMbU52YlM5c2FYUmxibUYyTG5wcGNGcGE= 提取码 ab12',
+  codecEncode: 'https://www.example.com/轻航',
+  jwt: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMDAxIiwibmFtZSI6Iui9u-iIqiIsInJvbGUiOiJhZG1pbiIsImlhdCI6MTc3MzAyODgwMCwiZXhwIjoxNzczMTE1MjAwfQ.c2lnbmF0dXJlLWZvci1kZW1v',
+  hash: '轻航 LiteNav',
+  radix: '0xff',
+  qr: 'https://github.com/clam314/LiteNav',
   clean: '## 关于 2026 年工作计划的说明\n\n**一、总体目标**\n\n今年要 完成 30 个项目,覆盖 5 个城市;重点推进 AI 应用落地.\n- 提升服务效率（目标:提高 20%）\n- 建设 统一平台 ,实现数据共享。。\n\n\n(注:具体安排以"正式通知"为准)\u200b\n',
   count: '轻航 LiteNav 是一个轻量的个人导航页。2026 年发布的 v1.5 版本，新增了回收站、最近使用和文本处理工具。\n\n所有处理都在浏览器本地完成，内容不会上传到服务器。',
   diffA: '各单位要高度重视，认真组织实施，确保各项任务落到实处。\n请于11月30日前将工作总结报送办公室。\n联系人：张三，电话：12345678。',
@@ -76,6 +95,8 @@ let notify = () => {};
 let gwLoadSeq = 0;
 // The values on screen, kept until the options change or 重新生成.
 const secretState = { values: [], signature: '', error: null, revealed: new Set() };
+// The picture being read; it is never saved.
+const qrState = { seq: 0, busy: false, name: '', url: '', codes: null, error: null, made: null };
 const gwState = {
   mode: 'structure',
   sourceKind: null,
@@ -137,11 +158,11 @@ const numberInput = (name, value, min, max, label) => '<label class="tool-select
 const indentSelect = (value, tab = true) => select('indent', value, [['2', '2 空格'], ['4', '4 空格'], ...(tab ? [['tab', 'Tab']] : [])], '缩进');
 const smallButton = (cmd, label, iconName) => '<button type="button" class="btn btn-ghost btn-small" data-cmd="' + cmd + '">' + (iconName ? icon(iconName, 14) : '') + label + '</button>';
 
-function panes({ inputLabel, outputLabel, placeholder, outputTools = '' }) {
+function panes({ inputLabel, outputLabel, placeholder, outputTools = '', copy = true }) {
   return '<div class="tool-panes">' +
     '<div class="tool-pane"><div class="pane-head"><span class="pane-title">' + inputLabel + '</span><span class="pane-meta" data-input-meta></span></div>' +
     '<textarea class="code-area" data-input spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="' + esc(inputLabel) + '" placeholder="' + esc(placeholder) + '"></textarea></div>' +
-    '<div class="tool-pane"><div class="pane-head"><span class="pane-title">' + outputLabel + '</span><span class="pane-tools">' + outputTools + smallButton('copy', '复制', 'copy') + '</span></div>' +
+    '<div class="tool-pane"><div class="pane-head"><span class="pane-title">' + outputLabel + '</span><span class="pane-tools">' + outputTools + (copy ? smallButton('copy', '复制', 'copy') : '') + '</span></div>' +
     '<div class="pane-output" data-output></div></div></div>' +
     '<div class="tool-status" data-status role="status" aria-live="polite"></div>';
 }
@@ -181,6 +202,40 @@ function bodyMarkup(id) {
         panes({ inputLabel: decode ? '输入编码后的文本' : '输入原始文本', outputLabel: decode ? '解码结果' : '编码结果', placeholder: decode ? '粘贴含 %E4%B8%AD 之类编码的链接或参数' : '输入含中文或特殊字符的链接或参数' }) +
         '<div data-after></div>';
     }
+    case 'codec': {
+      const decode = o.mode === 'decode';
+      return controls(seg('mode', o.mode, [['decode', '解码'], ['encode', '编码']], '方向') +
+        (decode
+          ? select('from', o.from, cd.DECODE_FORMATS, '编码') + (o.from === 'auto' ? '' : select('charset', o.charset, [['utf-8', 'UTF-8'], ['gbk', 'GBK']], '字符集'))
+          : select('to', o.to, cd.ENCODE_FORMATS, '编码为'))) +
+        panes({ inputLabel: decode ? '输入编码后的内容' : '输入原文', outputLabel: decode ? '解码结果' : '编码结果', placeholder: decode ? '粘贴别人发来的内容，例如 aHR0cHM6Ly9… 或 thunder://…，夹在文字里也可以' : '输入要编码的文字或链接' }) +
+        '<div data-after></div>';
+    }
+    case 'qr': {
+      const reading = o.mode === 'read';
+      const modes = seg('mode', o.mode, [['read', '识别'], ['make', '生成']], '方向');
+      if (!reading) {
+        return controls(modes + select('level', o.level, qr.QR_LEVELS, '容错率') + select('size', o.size, [['256', '256 像素'], ['512', '512 像素'], ['1024', '1024 像素']], '图片大小')) +
+          panes({ inputLabel: '内容', outputLabel: '二维码', placeholder: '输入链接或文字，实时生成二维码', copy: false, outputTools: smallButton('qr-copy', '复制图片', 'copy') + smallButton('qr-png', 'PNG', 'download') + smallButton('qr-svg', 'SVG', 'download') });
+      }
+      return '<input type="file" accept="image/*" data-qr-file hidden>' + controls(modes + smallButton('qr-pick', '选择图片', 'upload')) +
+        '<div class="tool-panes"><div class="tool-pane"><div class="pane-head"><span class="pane-title">图片</span><span class="pane-meta" data-qr-name></span></div><div class="pane-output" data-qr-picture></div></div>' +
+        '<div class="tool-pane"><div class="pane-head"><span class="pane-title">识别结果</span><span class="pane-tools"><span data-qr-more></span>' + smallButton('copy', '复制', 'copy') + '</span></div><div class="pane-output" data-output></div></div></div>' +
+        '<div class="tool-status" data-status role="status" aria-live="polite"></div><div data-after></div>';
+    }
+    case 'jwt':
+      return controls('<span class="tool-hint">可以连同开头的 Bearer 一起粘贴</span>') +
+        panes({ inputLabel: '输入 JWT', outputLabel: '解析结果', placeholder: '粘贴 eyJ 开头、用两个点隔开的令牌' }) + '<div data-after></div>';
+    case 'hash':
+      return controls(check('uppercase', o.uppercase, '大写') +
+        '<label class="tool-select hash-expected"><span>核对</span><input type="text" class="form-input" data-opt="expected" value="' + esc(o.expected) + '" maxlength="200" spellcheck="false" autocomplete="off" placeholder="粘贴已有的哈希值，自动比对"></label>') +
+        '<div class="tool-pane"><div class="pane-head"><span class="pane-title">输入文本</span><span class="pane-meta" data-input-meta></span></div>' +
+        '<textarea class="code-area hash-input" data-input spellcheck="false" autocomplete="off" aria-label="输入文本" placeholder="输入文本，按 UTF-8 计算；空格和换行也会计入"></textarea></div>' +
+        '<div class="time-results hash-results" data-output></div><div class="tool-status" data-status role="status" aria-live="polite"></div>';
+    case 'radix':
+      return controls(select('from', o.from, [['auto', '自动识别'], ['2', '二进制'], ['8', '八进制'], ['10', '十进制'], ['16', '十六进制'], ['36', '三十六进制']], '输入是')) +
+        '<input class="form-input time-input" data-input spellcheck="false" autocomplete="off" aria-label="整数" placeholder="输入整数，如 255、0xff、0b1010">' +
+        '<div class="time-results" data-output></div><div class="tool-status" data-status role="status" aria-live="polite"></div>';
     case 'clean':
       return controls(tt.CLEAN_RULES.map(([key, label]) => check(key, o[key], label)).join('')) +
         panes({ inputLabel: '原文', outputLabel: '清洗结果', placeholder: '粘贴从 AI 回答、PDF 或网页复制的文字，自动清洗' });
@@ -313,6 +368,13 @@ const segmentsHtml = (segments) => segments.map((segment) => segment.type === 'g
   ? '<span class="diff-gap">…… ' + segment.lines + ' 行未改动 ……</span>'
   : segment.type === 'equal' ? esc(segment.text) : '<' + segment.type + '>' + esc(segment.text) + '</' + segment.type + '>').join('');
 
+// What a tool lists under its panes: { title, head, rows: [[name, value, note]] }.
+const queryTable = (params) => ({ title: '查询参数', head: ['参数名', '值（已解码）'], rows: params });
+const linkTable = (links) => ({ title: '里面的链接', head: ['类型', '地址'], open: true, rows: links.map((link) => [/^magnet:/i.test(link) ? '磁力链接' : /^ed2k:/i.test(link) ? '电驴链接' : '网址', link]) });
+
+// These show rows of results instead of a result pane.
+const ROW_TOOLS = new Set(['time', 'hash', 'radix']);
+
 const runners = {
   clean(source, o) {
     if (!source) return { idle: '粘贴文字后会按勾选的规则自动清洗' };
@@ -378,19 +440,61 @@ const runners = {
     return { text: result.text, status: { kind: result.documents > 1 ? 'warn' : 'ok', text: 'YAML → JSON 转换完成' + (result.documents > 1 ? '；' + result.documents + ' 个文档已合并为 JSON 数组' : '') + ' · YAML 注释不会出现在 JSON 中' } };
   },
   url(source, o) {
-    if (!source) return { idle: o.mode === 'decode' ? '粘贴编码后的链接，自动解码' : '输入文本，自动编码', params: [] };
-    const params = core.parseQuery(source, { charset: o.charset });
+    if (!source) return { idle: o.mode === 'decode' ? '粘贴编码后的链接，自动解码' : '输入文本，自动编码' };
+    const table = queryTable(core.parseQuery(source, { charset: o.charset }));
     if (o.mode === 'encode') {
       const text = core.encodeUrl(source, { scope: o.scope });
-      return { text, params, status: { kind: 'ok', text: '已编码 · ' + source.length + ' → ' + text.length + ' 个字符' } };
+      return { text, table, status: { kind: 'ok', text: '已编码 · ' + source.length + ' → ' + text.length + ' 个字符' } };
     }
     const result = core.decodeUrl(source, { plusAsSpace: o.plus, charset: o.charset });
     return {
-      text: result.text, params,
+      text: result.text, table,
       status: result.invalid
         ? { kind: 'warn', text: '部分编码不是有效的 ' + o.charset.toUpperCase() + '，已用 � 代替' + (o.charset === 'utf-8' ? '；如果是中文乱码，可以把字符集切换为 GBK 试试' : '') }
         : { kind: 'ok', text: source === result.text ? '没有需要解码的内容' : '已解码' },
     };
+  },
+  codec(source, o) {
+    if (!source.trim()) return { idle: o.mode === 'encode' ? '输入文字，自动编码' : o.from === 'auto' ? '粘贴内容后会自动识别编码并逐层解开' : '粘贴内容后按所选编码解码' };
+    if (o.mode === 'encode') return { text: cd.encodeText(source, o.to), status: { kind: 'ok', text: '已编码' } };
+    if (o.from !== 'auto') {
+      const { text, invalid } = cd.decodeText(source, o.from, o.charset);
+      return {
+        text, table: linkTable(cd.findLinks(text)),
+        status: invalid ? { kind: 'warn', text: '解出的内容不是有效的 ' + o.charset.toUpperCase() + ' 文字，已用 � 代替；可能选错了编码或字符集，也可能是图片等文件' }
+          : { kind: 'ok', text: text === source ? '没有需要解码的内容' : '已解码' },
+      };
+    }
+    const { text, steps, links } = cd.autoDecode(source);
+    if (!steps.length) {
+      const about = cd.describeUnknown(source);
+      return { html: '<div class="pane-empty">没有识别出编码</div>', table: linkTable(links), status: { kind: 'warn', text: about || '没有识别出编码，内容可能就是原文；也可以在上方选择具体的编码再试' } };
+    }
+    return { text, table: linkTable(links), status: { kind: 'ok', text: '解开 ' + steps.length + ' 层：' + steps.map((step) => step.label).join(' → ') } };
+  },
+  jwt(source) {
+    if (!source.trim()) return { idle: '粘贴 JWT 后会自动解析' };
+    const jwt = cd.decodeJwt(source);
+    const state = { expired: '已过期', pending: '还没到生效时间', endless: '没有设置过期时间', valid: '在有效期内' }[jwt.state];
+    return {
+      text: jwt.text,
+      table: { title: '时间（' + localZone() + '）', head: ['字段', '时间'], rows: jwt.times.map(({ key, label, ms }) => [label + '（' + key + '）', core.formatInZone(Math.floor(ms / 1000) * 1000, localZone()), core.relativeTime(ms)]) },
+      status: { kind: jwt.state === 'valid' ? 'ok' : 'warn', text: [state, jwt.algorithm && '算法 ' + jwt.algorithm, jwt.signed ? '未验证签名' : '没有签名'].filter(Boolean).join(' · ') },
+    };
+  },
+  hash(source, o) {
+    if (!source) return { idle: '输入文本后自动计算' };
+    const { rows, bytes, compared, match } = cd.hashText(source, o);
+    return {
+      rows, status: compared
+        ? match ? { kind: 'ok', text: '一致：与 ' + match + ' 相同' } : { kind: 'error', text: '不一致：与上面的任何一个哈希值都不同' }
+        : { kind: 'ok', text: '按 UTF-8 计算 · ' + formatSize(bytes) },
+    };
+  },
+  radix(source, o) {
+    if (!source.trim()) return { idle: '自动识别时，0x、0o、0b 开头或含有 A–F 的按对应进制，其余按十进制' };
+    const result = cd.convertRadix(source, o.from);
+    return { rows: result.rows, status: { kind: 'ok', text: '按' + result.name + '读取 · ' + result.bits + ' 个二进制位' } };
   },
   text(source, o) {
     if (!source) return { idle: '粘贴文本后会自动清理' };
@@ -857,6 +961,17 @@ async function loadGongwenText(text, view, { keepLeftText = false, switchToStruc
   }
 }
 
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
 async function downloadGongwenDocx(view) {
   if (!gwState.session || !gwState.formatted) return;
   const btn = view.querySelector('[data-cmd="gw-download"]');
@@ -865,14 +980,7 @@ async function downloadGongwenDocx(view) {
     const bytes = await gw.exportGongwenDocx(gwState.session, gwState.formatted);
     const outName = gw.outputFileName(gwState.session.fileName);
     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = outName;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    downloadBlob(blob, outName);
     notify('已导出 ' + outName);
   } catch {
     notify('导出 .docx 失败，请重试');
@@ -887,6 +995,10 @@ function run(root) {
   const id = view.dataset.tool;
   if (id === 'gongwen') {
     runGongwen(view);
+    return;
+  }
+  if (id === 'qr') {
+    runQr(view);
     return;
   }
   if (id === 'secret') {
@@ -904,17 +1016,17 @@ function run(root) {
   } catch (error) {
     if (!(error instanceof core.ToolError)) throw error;
     lastOutput = '';
-    if (id === 'time') output.innerHTML = '';
+    if (ROW_TOOLS.has(id)) output.innerHTML = '';
     else output.innerHTML = errorMarkup(error, source);
-    setStatus(view, { kind: 'error', text: (id === 'time' ? '' : '格式有误 · ') + error.message });
-    renderParams(view, []);
+    setStatus(view, { kind: 'error', text: (ROW_TOOLS.has(id) ? '' : '格式有误 · ') + error.message });
+    renderTable(view);
     return;
   }
   if (result.idle) {
     lastOutput = '';
-    output.innerHTML = id === 'time' ? '' : '<div class="pane-empty">结果会显示在这里</div>';
+    output.innerHTML = ROW_TOOLS.has(id) ? '' : '<div class="pane-empty">结果会显示在这里</div>';
     setStatus(view, { text: result.idle });
-    renderParams(view, result.params || []);
+    renderTable(view);
     return;
   }
   if (result.rows) {
@@ -933,15 +1045,17 @@ function run(root) {
     outputTextarea(output, result.text);
   }
   setStatus(view, result.status);
-  renderParams(view, result.params || []);
+  renderTable(view, result.table);
 }
 
-function renderParams(view, params) {
+function renderTable(view, table) {
   const container = view.querySelector('[data-after]');
   if (!container) return;
-  container.innerHTML = params.length
-    ? '<div class="params"><div class="params-head"><span class="pane-title">查询参数</span><span class="pane-meta">' + params.length + ' 个</span></div><table class="params-table"><thead><tr><th scope="col">参数名</th><th scope="col">值（已解码）</th><th><span class="sr-only">操作</span></th></tr></thead><tbody>' +
-      params.map(([key, value]) => '<tr><td><code>' + esc(key) + '</code></td><td><code>' + (value ? esc(value) : '<span class="muted">（空）</span>') + '</code></td><td><button type="button" class="icon-button" data-cmd="copy-value" data-value="' + esc(value) + '" aria-label="复制 ' + esc(key) + ' 的值" title="复制值">' + icon('copy', 14) + '</button></td></tr>').join('') +
+  container.innerHTML = table?.rows.length
+    ? '<div class="params"><div class="params-head"><span class="pane-title">' + esc(table.title) + '</span><span class="pane-meta">' + table.rows.length + ' 个</span></div><table class="params-table' + (table.open ? ' is-links' : '') + '"><thead><tr>' + table.head.map((label) => '<th scope="col">' + esc(label) + '</th>').join('') + '<th><span class="sr-only">操作</span></th></tr></thead><tbody>' +
+      table.rows.map(([key, value, note]) => '<tr><td><code>' + esc(key) + '</code></td><td><code>' + (value ? esc(value) : '<span class="muted">（空）</span>') + '</code>' + (note ? ' <span class="muted">' + esc(note) + '</span>' : '') + '</td><td>' +
+        (table.open ? '<a class="icon-button" href="' + esc(value) + '" target="_blank" rel="noopener noreferrer" aria-label="打开 ' + esc(value) + '" title="打开">' + icon('external-link', 14) + '</a>' : '') +
+        '<button type="button" class="icon-button" data-cmd="copy-value" data-value="' + esc(value) + '" aria-label="复制 ' + esc(key) + ' 的值" title="复制值">' + icon('copy', 14) + '</button></td></tr>').join('') +
       '</tbody></table></div>'
     : '';
 }
@@ -1065,6 +1179,7 @@ function setInput(view, value) {
 function sampleFor(id) {
   const o = state.options[id];
   if (id === 'convert') return o.direction === 'json2yaml' ? SAMPLES.json2yaml : SAMPLES.yaml2json;
+  if (id === 'codec') return o.mode === 'decode' ? SAMPLES.codecDecode : SAMPLES.codecEncode;
   if (id === 'url') return o.mode === 'decode' ? SAMPLES.urlDecode : SAMPLES.urlEncode;
   return SAMPLES[id] ?? '';
 }
@@ -1085,6 +1200,7 @@ function handleCommand(view, button) {
     handleSecretCommand(view, button);
     return;
   }
+  if (id === 'qr' && handleQrCommand(view, button)) return;
   if (id === 'gongwen') {
     switch (button.dataset.cmd) {
       case 'gw-upload':
@@ -1145,7 +1261,9 @@ function handleCommand(view, button) {
   }
   switch (button.dataset.cmd) {
     case 'sample': setInput(view, sampleFor(id)); break;
-    case 'clear': setInput(view, ''); view.querySelector('[data-input]')?.focus(); break;
+    case 'clear':
+      if (id === 'hash') { state.options.hash.expected = ''; view.querySelector('[data-opt="expected"]').value = ''; }
+      setInput(view, ''); view.querySelector('[data-input]')?.focus(); break;
     case 'copy': copyText(lastOutput); break;
     case 'copy-value': copyText(button.dataset.value); break;
     case 'copy-now': copyText(view.querySelector('[data-now="' + button.dataset.key + '"]')?.textContent); break;
@@ -1326,6 +1444,155 @@ async function handleSecretCommand(view, button) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// 二维码
+// ---------------------------------------------------------------------------
+
+function runQr(view) {
+  const o = state.options.qr;
+  const output = view.querySelector('[data-output]');
+  if (o.mode === 'make') {
+    const source = state.inputs.qr ?? '';
+    updateMeta(view, source);
+    lastOutput = '';
+    qrState.made = null;
+    let error = null;
+    if (source) {
+      try { qrState.made = qr.encodeQr(source, o.level); } catch (failure) {
+        if (!(failure instanceof core.ToolError)) throw failure;
+        error = failure;
+      }
+    }
+    view.querySelectorAll('[data-cmd^="qr-"]').forEach((button) => { button.disabled = !qrState.made; });
+    if (error) {
+      output.innerHTML = errorMarkup(error, source);
+      setStatus(view, { kind: 'error', text: error.message });
+    } else if (!qrState.made) {
+      output.innerHTML = '<div class="pane-empty">二维码会显示在这里</div>';
+      setStatus(view, { text: '输入链接或文字后自动生成' });
+    } else {
+      output.innerHTML = '<div class="qr-made"><img alt="生成的二维码" src="data:image/svg+xml,' + encodeURIComponent(qr.qrSvg(qrState.made, 512)) + '"></div>';
+      const { version, size } = qrState.made;
+      setStatus(view, version > 25
+        ? { kind: 'warn', text: '内容较多，图案很密（' + size + ' × ' + size + '），手机可能不容易扫出来' }
+        : { kind: 'ok', text: '已生成 · ' + size + ' × ' + size + ' 格' });
+    }
+    return;
+  }
+
+  const { busy, error, codes, url, name } = qrState;
+  view.querySelector('[data-qr-name]').textContent = name;
+  view.querySelector('[data-qr-picture]').innerHTML = url
+    ? '<button type="button" class="qr-picture" data-cmd="qr-pick" title="更换图片"><img src="' + esc(url) + '" alt="要识别的图片"></button>'
+    : '<button type="button" class="gw-dropzone qr-drop" data-cmd="qr-pick">' + icon('qr', 34) + '<h3>按 Ctrl / ⌘ + V 粘贴截图</h3><p>也可以把图片拖到这里，或点击选择文件</p></button>';
+  const text = codes?.join('\n') ?? '';
+  lastOutput = text;
+  view.querySelector('[data-qr-more]').innerHTML = '';
+  if (busy || error || !codes?.length) {
+    output.innerHTML = '<div class="pane-empty">' + (busy ? '正在识别…' : error ? esc(error) : codes ? '没有找到二维码' : '结果会显示在这里') + '</div>';
+    setStatus(view, busy ? { text: '正在识别…' } : error ? { kind: 'error', text: error }
+      : codes ? { kind: 'warn', text: '没有找到二维码：请确认图片清晰、二维码完整，或把二维码部分单独截图再试' } : { text: '图片只在浏览器里识别，不会上传，也不会保存' });
+    renderTable(view);
+    return;
+  }
+  outputTextarea(output, text);
+  const wifi = codes.length === 1 ? qr.parseWifi(text) : null;
+  const encoded = !wifi && text.length < 20_000 && cd.autoDecode(text).steps.some((step) => step.label !== 'URL 编码');
+  if (encoded) view.querySelector('[data-qr-more]').innerHTML = smallButton('qr-decode', '继续解码', 'unlock');
+  setStatus(view, { kind: 'ok', text: '识别到 ' + codes.length + ' 个二维码' + (wifi ? ' · Wi-Fi 信息' : '') + (encoded ? ' · 内容像是编码过的，可以继续解码' : '') });
+  renderTable(view, wifi
+    ? { title: 'Wi-Fi', head: ['项目', '内容'], rows: [['名称', wifi.ssid], ['密码', wifi.password], ['加密方式', wifi.security], ...(wifi.hidden ? [['隐藏网络', '是']] : [])] }
+    : linkTable([...new Set(codes.flatMap((code) => cd.findLinks(code)))]));
+}
+
+function clearQrPicture() {
+  qrState.seq += 1;
+  if (qrState.url) URL.revokeObjectURL(qrState.url);
+  Object.assign(qrState, { busy: false, name: '', url: '', codes: null, error: null });
+}
+
+// Reading goes on when another tool is opened; its result waits here.
+function refreshQr() {
+  const view = currentView();
+  if (view?.dataset.tool === 'qr' && state.options.qr.mode === 'read') runQr(view);
+}
+
+async function loadQrPicture(file) {
+  clearQrPicture();
+  const { seq } = qrState;
+  if (!file.type.startsWith('image/')) {
+    qrState.error = '请选择图片文件';
+    refreshQr();
+    return;
+  }
+  Object.assign(qrState, { busy: true, name: file.name || '粘贴的图片', url: URL.createObjectURL(file) });
+  refreshQr();
+  let codes = null;
+  let error = null;
+  try {
+    const image = new Image();
+    image.src = qrState.url;
+    await image.decode().catch(() => { throw new core.ToolError('无法读取这张图片，请换成 PNG 或 JPG 再试'); });
+    codes = await readQrCodes(image);
+  } catch (failure) {
+    error = failure instanceof core.ToolError ? failure.message : '识别时出错，请换一张图片再试';
+  }
+  if (seq !== qrState.seq) return;
+  Object.assign(qrState, { busy: false, codes, error });
+  refreshQr();
+}
+
+async function qrPng() {
+  // Whole pixels for each module, so edges stay sharp.
+  const full = qrState.made.size + qr.QR_MARGIN * 2;
+  const side = full * Math.max(1, Math.round(Number(state.options.qr.size) / full));
+  const image = new Image();
+  image.src = 'data:image/svg+xml,' + encodeURIComponent(qr.qrSvg(qrState.made, side));
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = side;
+  canvas.height = side;
+  canvas.getContext('2d').drawImage(image, 0, 0, side, side);
+  return new Promise((resolve, reject) => { canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('toBlob'))), 'image/png'); });
+}
+
+/** Answers whether the button was one of this tool's own. */
+function handleQrCommand(view, button) {
+  const reading = state.options.qr.mode === 'read';
+  switch (button.dataset.cmd) {
+    case 'qr-pick': view.querySelector('[data-qr-file]').click(); return true;
+    case 'qr-decode':
+      state.inputs.codec = lastOutput;
+      Object.assign(state.options.codec, { mode: 'decode', from: 'auto' });
+      saveState();
+      location.hash = '#tools/codec';
+      return true;
+    case 'qr-copy':
+      // Only pages opened over HTTPS or localhost may copy pictures.
+      if (!navigator.clipboard?.write || !window.ClipboardItem) { notify('当前页面不能直接复制图片，请在二维码上点右键复制，或下载 PNG'); return true; }
+      (async () => navigator.clipboard.write([new ClipboardItem({ 'image/png': qrPng() })]))()
+        .then(() => notify('已复制二维码图片'), () => notify('复制失败，请在二维码上点右键复制，或下载 PNG'));
+      return true;
+    case 'qr-png': qrPng().then((blob) => downloadBlob(blob, '二维码.png'), () => notify('导出失败，请重试')); return true;
+    case 'qr-svg': downloadBlob(new Blob([qr.qrSvg(qrState.made, Number(state.options.qr.size))], { type: 'image/svg+xml' }), '二维码.svg'); return true;
+    case 'sample':
+      if (!reading) return false;
+      loadQrPicture(new File([qr.qrSvg(qr.encodeQr(SAMPLES.qr))], '示例.svg', { type: 'image/svg+xml' }));
+      return true;
+    case 'clear':
+      if (!reading) return false;
+      clearQrPicture();
+      runQr(view);
+      return true;
+    default: return false;
+  }
+}
+
+const qrReadingView = (target) => {
+  const view = target?.closest?.('.tools-view[data-tool="qr"]');
+  return view && state.options.qr.mode === 'read' ? view : null;
+};
+
 let bound = false;
 function bindEvents() {
   if (bound) return;
@@ -1337,6 +1604,14 @@ function bindEvents() {
       const view = gwArea.closest('.tools-view');
       clearTimeout(runTimer);
       runTimer = setTimeout(() => loadGongwenText(gwArea.value, view, { keepLeftText: true }), 120);
+      return;
+    }
+    // 哈希计算: compared while typing; redrawing the controls would take the focus away.
+    const expected = event.target.closest?.('.tools-view[data-tool="hash"] [data-opt="expected"]');
+    if (expected) {
+      state.options.hash.expected = expected.value;
+      saveState();
+      run(expected.closest('.tools-view').parentElement);
       return;
     }
     const input = event.target.closest?.('.tools-view [data-input]');
@@ -1379,7 +1654,23 @@ function bindEvents() {
       focusGongwenBlock(view, blockRow.dataset.blockId, { scrollLeft: false });
     }
   });
+  // A screenshot can be pasted without clicking anything first.
+  document.addEventListener('paste', (event) => {
+    if (!qrReadingView(currentView())) return;
+    const file = [...(event.clipboardData?.files ?? [])].find((item) => item.type.startsWith('image/'));
+    // Text copied from Word or Excel comes with a picture of itself.
+    if (!file || (event.target.closest?.('input, textarea') && event.clipboardData.types.includes('text/plain'))) return;
+    event.preventDefault();
+    loadQrPicture(file);
+  });
   document.addEventListener('change', (event) => {
+    const picture = event.target.closest?.('.tools-view [data-qr-file]');
+    if (picture) {
+      const file = picture.files?.[0];
+      picture.value = '';
+      if (file) loadQrPicture(file);
+      return;
+    }
     const fileInput = event.target.closest?.('.tools-view [data-gw-file]');
     if (fileInput) {
       const file = fileInput.files?.[0];
@@ -1403,28 +1694,29 @@ function bindEvents() {
       return;
     }
     const control = event.target.closest?.('.tools-view [data-opt]');
-    if (!control || control.tagName === 'BUTTON') return;
+    if (!control || control.tagName === 'BUTTON' || control.dataset.opt === 'expected') return;
     setOption(control.closest('.tools-view'), control.dataset.opt, control.type === 'checkbox' ? control.checked : control.value);
   });
   document.addEventListener('dragover', (event) => {
-    const view = event.target.closest?.('.tools-view[data-tool="gongwen"]');
+    const view = event.target.closest?.('.tools-view[data-tool="gongwen"]') ?? qrReadingView(event.target);
     if (!view || !event.dataTransfer?.types?.includes('Files')) return;
     event.preventDefault();
     view.classList.add('is-file-drag');
   });
   document.addEventListener('dragleave', (event) => {
-    const view = event.target.closest?.('.tools-view[data-tool="gongwen"]');
+    const view = event.target.closest?.('.tools-view[data-tool="gongwen"]') ?? qrReadingView(event.target);
     if (!view) return;
     if (!view.contains(event.relatedTarget)) view.classList.remove('is-file-drag');
   });
   document.addEventListener('drop', (event) => {
-    const view = event.target.closest?.('.tools-view[data-tool="gongwen"]');
+    const view = event.target.closest?.('.tools-view[data-tool="gongwen"]') ?? qrReadingView(event.target);
     if (!view) return;
     view.classList.remove('is-file-drag');
     const file = event.dataTransfer?.files?.[0];
     if (!file) return;
     event.preventDefault();
-    loadGongwenFile(file, view);
+    if (view.dataset.tool === 'qr') loadQrPicture(file);
+    else loadGongwenFile(file, view);
   });
   // Another tab saved or deleted a value.
   window.addEventListener('storage', (event) => {
