@@ -58,7 +58,8 @@ async function webEdit(url, change) {
 }
 
 function device(url, { fetchImpl } = {}) {
-  let time = Date.parse('2026-11-27T08:00:00Z') + Math.floor(Math.random() * 1000);
+  // The server stamps what its pages change with the real time.
+  let time = Date.now() - 60000;
   const now = () => new Date(time);
   const area = fakeArea();
   const store = createLocalStore({ area, withLock: memoryLock(), seed: async () => structuredClone(seed), now });
@@ -94,14 +95,13 @@ test('extension devices and the server pages share one configuration', async (t)
   // The laptop has edits of its own and connects first: they go up.
   const laptop = device(server.url);
   await laptop.edit((state) => { state.links.push(site('laptop', 'https://laptop.example')); });
-  await laptop.store.setPrefs({ enabled: true, games: ['bd2'] });
   assert.equal((await laptop.engine.enable()).state, 'idle');
   let remote = await (await fetch(server.url + '/api/state', { headers: auth })).json();
   assert.ok(ids(remote).includes('laptop'));
-  assert.deepEqual(remote.prefs, { enabled: true, games: ['bd2'] });
   assert.ok(remote.updatedAt);
 
-  // The server's own page edits, without knowing about prefs: they stay.
+  // Companion preferences an older extension left there stay, whoever saves.
+  await webEdit(server.url, (state) => { state.prefs = { enabled: true, games: ['bd2'] }; });
   await webEdit(server.url, (state) => { delete state.prefs; state.links.push(site('web', 'https://web.example')); state.settings.timeout = 11; });
   remote = await (await fetch(server.url + '/api/state', { headers: auth })).json();
   assert.deepEqual(remote.prefs, { enabled: true, games: ['bd2'] });
@@ -110,7 +110,6 @@ test('extension devices and the server pages share one configuration', async (t)
   const desktop = device(server.url);
   await desktop.engine.enable();
   assert.deepEqual(ids(await desktop.store.state()), ids(remote));
-  assert.deepEqual((await desktop.store.prefs()).value, { enabled: true, games: ['bd2'] });
 
   // Everyone edits; each sync merges.
   await laptop.edit((state) => { state.links = state.links.filter((link) => link.id !== 'chatgpt'); });
@@ -126,6 +125,7 @@ test('extension devices and the server pages share one configuration', async (t)
     assert.equal(state.settings.timeout, 11);
     assert.equal(state.settings.openInNewTab, false);
   }
+  assert.deepEqual(remote.prefs, { enabled: true, games: ['bd2'] });
 });
 
 test('a page saving on the server between read and write is merged, not lost', async (t) => {
@@ -168,4 +168,24 @@ test('回收站 travels through the server: deletions, restores and emptying', a
   const remote = await (await fetch(server.url + '/api/state', { headers: auth })).json();
   assert.equal(remote.trash, undefined);
   assert.ok(!ids(remote).includes('keep'));
+});
+
+test('a site deleted on the server\'s page stays deleted when a device only rearranged, and when it joins again', async (t) => {
+  const server = await startServer();
+  t.after(server.stop);
+  const laptop = device(server.url);
+  await laptop.edit((state) => { state.links.push(site('keep', 'https://keep.example'), site('other', 'https://other.example')); });
+  await laptop.engine.enable();
+  await webEdit(server.url, (state) => { state.links = state.links.filter((link) => link.id !== 'keep'); state.trash = []; });
+  await laptop.edit((state) => { [...state.links].reverse().forEach((link, index) => { link.order = index; }); });
+  await laptop.engine.run();
+  assert.ok(!ids(await laptop.store.state()).includes('keep'));
+  await laptop.engine.disable();
+  await webEdit(server.url, (state) => { state.links = state.links.filter((link) => link.id !== 'other'); });
+  await laptop.engine.enable('merge');
+  const remote = await (await fetch(server.url + '/api/state', { headers: auth })).json();
+  for (const state of [remote, await laptop.store.state()]) assert.ok(!ids(state).includes('keep') && !ids(state).includes('other'));
+  // Nothing more to say: the next run leaves the server alone.
+  await laptop.engine.run();
+  assert.equal((await (await fetch(server.url + '/api/state', { headers: auth })).json()).revision, remote.revision);
 });

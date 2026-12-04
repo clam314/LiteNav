@@ -29,17 +29,12 @@ export function writePreferences(preferences) {
       same = Boolean(saved) && typeof saved === 'object' && !Array.isArray(saved) &&
         JSON.stringify(normalizePreferences(saved)) === JSON.stringify(normalizePreferences(preferences));
     } catch { /* Unreadable: write ours. */ }
-    if (!same) {
-      localStorage.setItem(PREFERENCES_KEY, value);
-      // The Chrome extension syncs the preferences between devices.
-      globalThis.dispatchEvent?.(new CustomEvent('litenav-preferences', { detail: preferences }));
-    }
+    if (!same) localStorage.setItem(PREFERENCES_KEY, value);
   }
   catch { /* The controls still work when browser storage is blocked. */ }
 }
 
-// Live2D's frame rate cap: a setting of this computer (it suits its CPU), so it
-// lives outside the preferences that 云同步 shares. 0 means no cap.
+// Live2D's frame rate cap, which suits this computer's CPU. 0 means no cap.
 export const LIVE2D_FPS_KEY = 'litenav.companion.live2dFps';
 
 export function readLive2DFps() {

@@ -2687,6 +2687,255 @@
     }
    },
    "error": "外观设置不正确"
+  },
+  {
+   "name": "edit stamps are normalized and bad ones dropped",
+   "input": {
+    "categories": [
+     {
+      "id": "a",
+      "name": "A",
+      "icon": "folder",
+      "column": 0,
+      "order": 0,
+      "editedAt": "2026-12-01T08:00:00+08:00"
+     }
+    ],
+    "links": [
+     {
+      "id": "x",
+      "name": "X",
+      "url": "https://x.example",
+      "categoryId": "a",
+      "editedAt": "2026-12-01T00:00:00.5Z"
+     },
+     {
+      "id": "y",
+      "name": "Y",
+      "url": "https://y.example",
+      "categoryId": "a",
+      "editedAt": "yesterday"
+     }
+    ]
+   },
+   "expect": {
+    "categories": [
+     {
+      "id": "a",
+      "name": "A",
+      "icon": "folder",
+      "column": 0,
+      "order": 0,
+      "editedAt": "2026-12-01T00:00:00.000Z"
+     }
+    ],
+    "links": [
+     {
+      "id": "x",
+      "name": "X",
+      "url": "https://x.example",
+      "icon": "",
+      "kind": "website",
+      "categoryId": "a",
+      "pinned": false,
+      "order": 0,
+      "pinnedOrder": 0,
+      "monitorEnabled": false,
+      "editedAt": "2026-12-01T00:00:00.500Z"
+     },
+     {
+      "id": "y",
+      "name": "Y",
+      "url": "https://y.example",
+      "icon": "",
+      "kind": "website",
+      "categoryId": "a",
+      "pinned": false,
+      "order": 1,
+      "pinnedOrder": 1,
+      "monitorEnabled": false
+     }
+    ],
+    "settings": {
+     "checkInterval": 60,
+     "failureThreshold": 3,
+     "timeout": 5,
+     "openInNewTab": true,
+     "showCompanionButton": true,
+     "showRecent": true,
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30,
+     "theme": "dark"
+    },
+    "readLater": []
+   }
+  },
+  {
+   "name": "deletion marks are normalized",
+   "input": {
+    "categories": [
+     {
+      "id": "a",
+      "name": "A",
+      "icon": "folder",
+      "column": 0,
+      "order": 0,
+      "editedAt": "2026-12-01T08:00:00+08:00"
+     }
+    ],
+    "links": [
+     {
+      "id": "x",
+      "name": "X",
+      "url": "https://x.example",
+      "categoryId": "a",
+      "editedAt": "2026-12-01T00:00:00.5Z"
+     },
+     {
+      "id": "y",
+      "name": "Y",
+      "url": "https://y.example",
+      "categoryId": "a",
+      "editedAt": "yesterday"
+     }
+    ],
+    "deleted": {
+     "links": {
+      "gone": "2026-12-01T08:00:00+08:00"
+     }
+    }
+   },
+   "expect": {
+    "categories": [
+     {
+      "id": "a",
+      "name": "A",
+      "icon": "folder",
+      "column": 0,
+      "order": 0,
+      "editedAt": "2026-12-01T00:00:00.000Z"
+     }
+    ],
+    "links": [
+     {
+      "id": "x",
+      "name": "X",
+      "url": "https://x.example",
+      "icon": "",
+      "kind": "website",
+      "categoryId": "a",
+      "pinned": false,
+      "order": 0,
+      "pinnedOrder": 0,
+      "monitorEnabled": false,
+      "editedAt": "2026-12-01T00:00:00.500Z"
+     },
+     {
+      "id": "y",
+      "name": "Y",
+      "url": "https://y.example",
+      "icon": "",
+      "kind": "website",
+      "categoryId": "a",
+      "pinned": false,
+      "order": 1,
+      "pinnedOrder": 1,
+      "monitorEnabled": false
+     }
+    ],
+    "settings": {
+     "checkInterval": 60,
+     "failureThreshold": 3,
+     "timeout": 5,
+     "openInNewTab": true,
+     "showCompanionButton": true,
+     "showRecent": true,
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30,
+     "theme": "dark"
+    },
+    "readLater": [],
+    "deleted": {
+     "categories": {},
+     "links": {
+      "gone": "2026-12-01T00:00:00.000Z"
+     },
+     "trash": {},
+     "readLater": {}
+    }
+   }
+  },
+  {
+   "name": "a deletion mark without a time",
+   "input": {
+    "categories": [
+     {
+      "id": "a",
+      "name": "A",
+      "icon": "folder",
+      "column": 0,
+      "order": 0,
+      "editedAt": "2026-12-01T08:00:00+08:00"
+     }
+    ],
+    "links": [
+     {
+      "id": "x",
+      "name": "X",
+      "url": "https://x.example",
+      "categoryId": "a",
+      "editedAt": "2026-12-01T00:00:00.5Z"
+     },
+     {
+      "id": "y",
+      "name": "Y",
+      "url": "https://y.example",
+      "categoryId": "a",
+      "editedAt": "yesterday"
+     }
+    ],
+    "deleted": {
+     "links": {
+      "gone": "never"
+     }
+    }
+   },
+   "error": "删除时间格式不正确"
+  },
+  {
+   "name": "deletion marks that are not an object",
+   "input": {
+    "categories": [
+     {
+      "id": "a",
+      "name": "A",
+      "icon": "folder",
+      "column": 0,
+      "order": 0,
+      "editedAt": "2026-12-01T08:00:00+08:00"
+     }
+    ],
+    "links": [
+     {
+      "id": "x",
+      "name": "X",
+      "url": "https://x.example",
+      "categoryId": "a",
+      "editedAt": "2026-12-01T00:00:00.5Z"
+     },
+     {
+      "id": "y",
+      "name": "Y",
+      "url": "https://y.example",
+      "categoryId": "a",
+      "editedAt": "yesterday"
+     }
+    ],
+    "deleted": []
+   },
+   "error": "删除记录格式不正确"
   }
  ]
 }

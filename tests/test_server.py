@@ -279,7 +279,7 @@ class BackupCase(DataFixture):
         self.change(lambda state: state.update(links=before["links"]))
         self.change(lambda state: state.update(links=state["links"][:2]))
         self.assertEqual([item["reason"] for item in self.store.backups()], ["bulk", "daily"], "removing six at once is backed up first")
-        self.assertEqual(self.store.read_backup(self.store.backups()[0]["id"])["links"], before["links"])
+        self.assertEqual(unstamped(self.store.read_backup(self.store.backups()[0]["id"])["links"]), unstamped(before["links"]))
         self.change(lambda state: state.update(categories=[item for item in state["categories"] if item["id"] != "ai"]))
         self.assertEqual([item["reason"] for item in self.store.backups()], ["bulk", "bulk", "daily"], "so is removing a category")
 
@@ -296,7 +296,7 @@ class BackupCase(DataFixture):
         emptied = self.store.state()
         bulk = self.store.backups()[0]
         restored = self.store.restore_backup(bulk["id"])
-        self.assertEqual(restored["links"], original["links"])
+        self.assertEqual(unstamped(restored["links"]), original["links"])
         self.assertEqual(restored["revision"], emptied["revision"] + 1)
         latest = self.store.backups()[0]
         self.assertEqual(latest["reason"], "before-restore")
@@ -319,12 +319,16 @@ class BackupCase(DataFixture):
             self.store.restore_backup("20260101-000000-000000-daily")
 
 
+def unstamped(items):
+    return [{key: value for key, value in item.items() if key != "editedAt"} for item in items]
+
+
 class DefaultSeedCase(unittest.TestCase):
     def test_fresh_install_uses_generic_public_defaults_without_services(self):
         with tempfile.TemporaryDirectory() as directory:
             store = server.Store(directory)
             shipped = server.validate_state(json.loads((server.ROOT / "seed.json").read_text("utf-8")))
-            self.assertEqual(store.state(), {"revision": 1, **shipped})
+            self.assertEqual(store.state(), {"revision": 1, **shipped, "deleted": server.prune_marks(None)})
             self.assertTrue(shipped["links"])
             self.assertEqual(store.health(), {"services": {}})
             for item in shipped["links"]:
@@ -1009,6 +1013,48 @@ class TrashCase(DataFixture):
         latest = self.store.state()
         self.assertEqual(len(latest["trash"]), 1)
         self.assertNotIn("trash", self.store.save({**latest, "trash": []}))
+
+
+class DeletionMarkCase(DataFixture):
+    """When sites were edited and deleted, for 云同步; state-model.js does the same."""
+
+    def test_deletions_are_marked_until_the_site_is_back(self):
+        state = self.store.state()
+        gone = state["links"][0]
+        saved = self.store.save({**state, "links": state["links"][1:]})
+        mark = saved["deleted"]["links"][gone["id"]]
+        # Emptying 回收站 keeps the mark, and a page cannot drop it.
+        emptied = self.store.save({**self.store.state(), "trash": [], "deleted": {}})
+        self.assertEqual(emptied["deleted"]["links"][gone["id"]], mark)
+        self.assertIn(gone["id"], emptied["deleted"]["trash"])
+        latest = self.store.state()
+        restored = self.store.save({**latest, "links": [*latest["links"], gone]})
+        self.assertNotIn(gone["id"], restored["deleted"]["links"])
+        self.assertGreater(next(link for link in restored["links"] if link["id"] == gone["id"])["editedAt"], mark)
+
+    def test_arranging_is_not_editing(self):
+        state = self.store.state()
+        for index, link in enumerate(reversed(state["links"])):
+            link.update(order=index + 5, pinnedOrder=index, pinned=not link["pinned"])
+        saved = self.store.save(state)
+        self.assertTrue(all("editedAt" not in link for link in saved["links"]))
+        saved["links"][0]["name"] = "新名称"
+        self.assertEqual(["editedAt" in link for link in self.store.save(saved)["links"]], [True] + [False] * (len(saved["links"]) - 1))
+
+    def test_a_sync_brings_its_own_stamps_and_marks(self):
+        state = self.store.state()
+        stamp = server.utc_stamp()
+        state["links"][0]["editedAt"] = stamp
+        saved = self.store.save({**state, "deleted": {"links": {"x": stamp}}, "synced": True, "trashRemoved": False})
+        self.assertEqual(saved["links"][0]["editedAt"], stamp)
+        self.assertEqual(saved["deleted"], {"categories": {}, "links": {"x": stamp}, "trash": {}, "readLater": {}})
+
+    def test_old_and_surplus_marks_go(self):
+        stamp = server.utc_stamp()
+        marks = {"links": {"old": "2000-01-01T00:00:00.000Z", **{f"id{i}": stamp for i in range(server.MARK_LIMITS["links"] + 5)}}}
+        kept = server.prune_marks(marks)["links"]
+        self.assertEqual(len(kept), server.MARK_LIMITS["links"])
+        self.assertNotIn("old", kept)
 
 
 class ReadLaterCase(DataFixture):

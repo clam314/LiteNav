@@ -2,10 +2,9 @@
 // keeps in SQLite and data/backups, kept in chrome.storage.local instead.
 // Extension pages and the background worker share it; every change runs
 // under one Web Lock so a save and a sync never interleave.
-import { validateState, withTrash, pruneReadLater, StateError } from './state-model.js';
+import { validateState, withTrash, withMarks, emptyMarks, pruneReadLater, StateError } from './state-model.js';
 
 export const STATE_KEY = 'litenav.state';
-export const PREFS_KEY = 'litenav.prefs';
 export const BACKUP_INDEX_KEY = 'litenav.backups';
 const backupKey = (id) => 'litenav.backup.' + id;
 
@@ -40,6 +39,10 @@ export function memoryLock() {
 // The configuration of a stored record or state: its 回收站 and 稍后读 travel with it.
 export const documentOf = (state) => ({ categories: state.categories, links: state.links, settings: state.settings, readLater: state.readLater || [],
   ...(state.trash?.length ? { trash: state.trash } : {}) });
+
+// What sync carries: the deletion marks too, which pages and backups do
+// without, and 回收站 even when empty (a copy lacking it never had one).
+export const syncDocumentOf = (state) => ({ ...documentOf(state), trash: state.trash || [], deleted: state.deleted || emptyMarks() });
 
 export function createLocalStore({ area, withLock = webLock(), seed, now = () => new Date() }) {
   let micro = 0;
@@ -91,6 +94,9 @@ export function createLocalStore({ area, withLock = webLock(), seed, now = () =>
   async function commit(current, cleaned, { backup = true, backupAs = null, origin = 'local', trash = { keepPrevious: true, recordRemoved: true }, readLater = { keepPrevious: false } } = {}) {
     cleaned = withTrash(current, cleaned, { ...trash, now: now() });
     cleaned.readLater = pruneReadLater(readLater.keepPrevious ? current.readLater || [] : cleaned.readLater, cleaned.settings, now());
+    // A sync brings the times of edits and deletions with it; any other save makes them.
+    if (origin === 'sync') cleaned.deleted ||= current.deleted || emptyMarks();
+    else cleaned = withMarks(current, cleaned, now());
     const reason = backupAs || (backup ? await backupReason(current, cleaned) : null);
     if (reason) await writeBackup(current, reason);
     const stamp = now().toISOString();
@@ -163,17 +169,6 @@ export function createLocalStore({ area, withLock = webLock(), seed, now = () =>
         return view(await commit(current, validateState(content), { backupAs: 'before-restore', trash: { keepPrevious: !('trash' in content), recordRemoved: true },
           readLater: { keepPrevious: !('readLater' in content) } }));
       });
-    },
-
-    // Companion preferences: the page's localStorage copy, mirrored here so
-    // the worker can sync it. updatedAt orders changes between devices.
-    async prefs() { return (await get(PREFS_KEY)) || null; },
-    async setPrefs(value, { origin = 'local' } = {}) {
-      const stamp = now().toISOString();
-      const previous = origin === 'local' ? null : await get(PREFS_KEY);
-      const record = { value, updatedAt: stamp, editedAt: origin === 'local' ? stamp : previous?.editedAt || null, origin };
-      await area.set({ [PREFS_KEY]: record });
-      return record;
     },
   };
 }

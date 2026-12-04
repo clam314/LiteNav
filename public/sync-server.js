@@ -49,7 +49,9 @@ export function createServerSyncChannel({ url, password = '', fetchImpl = global
   const shape = (state) => ({
     // A server without 稍后读 (older than it) leaves readLater out: the merge then keeps this device's.
     document: { categories: state.categories, links: state.links, settings: state.settings, trash: state.trash || [], prefs: state.prefs ?? null,
-      ...(Array.isArray(state.readLater) ? { readLater: state.readLater } : {}) },
+      ...(Array.isArray(state.readLater) ? { readLater: state.readLater } : {}),
+      // Nor does one without deletion marks have any to say.
+      ...(state.deleted ? { deleted: state.deleted } : {}) },
     // A server's copy counts as edited once anything saved it.
     editedAt: state.updatedAt || null, configEditedAt: state.updatedAt || null, writtenAt: state.updatedAt || null, deviceId: null, bytes: 0,
   });
@@ -69,8 +71,9 @@ export function createServerSyncChannel({ url, password = '', fetchImpl = global
     async write(document) {
       if (revision === null) await this.read();
       // The document carries 回收站 as this device merged it; the server
-      // must not record the sites it lacks a second time.
-      const state = await call('PUT', { revision, ...document, trashRemoved: false });
+      // must not record the sites it lacks a second time. synced: the same
+      // for the times of edits and deletions.
+      const state = await call('PUT', { revision, ...document, trashRemoved: false, synced: true });
       revision = state.revision;
       return { bytes: 0 };
     },

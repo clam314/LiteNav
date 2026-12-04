@@ -49,6 +49,11 @@ TRASH_LIMIT = 200
 THEMES = ("dark", "light", "system")
 # 稍后读: pages kept to read later, no more than this many.
 READ_LATER_LIMIT = 300
+# Deletion marks (see with_marks): kept this long, the newest so many of each kind.
+MARK_DAYS = 180
+MARK_LIMITS = {"categories": 200, "links": 500, "trash": 200, "readLater": 200}
+# Arranging is not editing: dragging one site renumbers all its neighbours.
+ARRANGEMENT = {"categories": ("order", "column"), "links": ("order", "pinnedOrder", "pinned")}
 LOG = logging.getLogger("litenav")
 
 
@@ -149,6 +154,9 @@ def validate_state(value: object) -> dict:
             raise APIError("分类位置不正确")
         if area == "archive":
             cleaned_category["area"] = "archive"
+        edited_at = edit_stamp(item.get("editedAt"))
+        if edited_at:
+            cleaned_category["editedAt"] = edited_at
         cleaned_categories.append(cleaned_category)
     cleaned_links, link_ids, urls = [], set(), set()
     for index, item in enumerate(links):
@@ -197,6 +205,9 @@ def validate_state(value: object) -> dict:
         ):
             if field in item:
                 cleaned[field] = text_field(item[field], label, maximum)
+        edited_at = edit_stamp(item.get("editedAt"))
+        if edited_at:
+            cleaned["editedAt"] = edited_at
         cleaned_links.append(cleaned)
     supplied_settings = value.get("settings", {})
     if not isinstance(supplied_settings, dict):
@@ -214,7 +225,8 @@ def validate_state(value: object) -> dict:
         # 稍后读: pages added more than readLaterDays ago go, when cleanup is on.
         "readLaterCleanup": switch(supplied_settings.get("readLaterCleanup", True), "稍后读自动清理"),
         "readLaterDays": integer(supplied_settings.get("readLaterDays", 30), "稍后读保留天数", 1, 365),
-        # 外观: dark (as before), light, or whatever the system uses.
+        # 外观 and 显示角色按钮 are each computer's own now (theme-boot.js, app.js);
+        # kept for pages and devices of older builds, which still share them.
         "theme": supplied_settings.get("theme", "dark"),
     }
     if settings["theme"] not in THEMES:
@@ -224,8 +236,8 @@ def validate_state(value: object) -> dict:
     # 稍后读 from an older one that does not.
     cleaned = {"categories": cleaned_categories, "links": cleaned_links, "settings": settings,
                "readLater": clean_read_later(read_later) if read_later is not None else []}
-    # Companion preferences, kept here for the Chrome extension's 云同步; the
-    # server version's own pages keep theirs in the browser.
+    # Companion preferences, which older builds of the Chrome extension shared
+    # through 云同步; now every browser keeps its own.
     prefs = value.get("prefs")
     if prefs is not None:
         if not isinstance(prefs, dict) or len(json.dumps(prefs, ensure_ascii=False, separators=(",", ":"))) > 65536:
@@ -236,6 +248,8 @@ def validate_state(value: object) -> dict:
         entries = clean_trash(trash, {link["id"] for link in cleaned_links})
         if entries:
             cleaned["trash"] = entries
+    if value.get("deleted") is not None:
+        cleaned["deleted"] = clean_marks(value["deleted"])
     return cleaned
 
 
@@ -274,6 +288,84 @@ def iso_stamp(value: object, label: str) -> str:
         return utc_stamp(datetime.fromisoformat(text.replace("Z", "+00:00")))
     except ValueError:
         raise APIError(label + "格式不正确") from None
+
+
+def edit_stamp(value: object) -> str | None:
+    """When an item was last edited; anything else is as good as no stamp."""
+    try:
+        return iso_stamp(value, "修改时间") if value else None
+    except APIError:
+        return None
+
+
+def clean_marks(value: object) -> dict:
+    if not isinstance(value, dict):
+        raise APIError("删除记录格式不正确")
+    result = {}
+    for kind in MARK_LIMITS:
+        marks = value.get(kind, {})
+        if not isinstance(marks, dict):
+            raise APIError("删除记录格式不正确")
+        result[kind] = {text_field(item_id, "删除记录", 100): iso_stamp(at, "删除时间") for item_id, at in marks.items()}
+    return result
+
+
+def prune_marks(marks: dict | None, now: datetime | None = None) -> dict:
+    now = now or datetime.now(timezone.utc)
+    result = {}
+    for kind, limit in MARK_LIMITS.items():
+        # A 回收站 entry is gone everywhere after TRASH_DAYS, and needs no mark then.
+        cutoff = utc_stamp(now - timedelta(days=TRASH_DAYS if kind == "trash" else MARK_DAYS))
+        kept = sorted((item for item in ((marks or {}).get(kind) or {}).items() if item[1] >= cutoff), key=lambda item: item[0])
+        result[kind] = dict(sorted(kept, key=lambda item: item[1], reverse=True)[:limit])
+    return result
+
+
+def stamp_after(now: datetime, *stamps: str | None) -> str:
+    """Now, or just after the given times when another device's clock is ahead."""
+    moments = [now]
+    for stamp in stamps:
+        try:
+            if stamp:
+                moments.append(datetime.fromisoformat(stamp.replace("Z", "+00:00")) + timedelta(milliseconds=1))
+        except (ValueError, OverflowError):
+            pass
+    return utc_stamp(max(moments))
+
+
+def with_marks(previous: dict, cleaned: dict, now: datetime | None = None) -> dict:
+    """Stamps what a save edited or added, and marks what it deleted, for 云同步:
+    a copy that has not heard of a deletion must not bring the item back. What
+    the page sent of either is ignored: only the previous copy tells what
+    changed. state-model.js does the same in the extension."""
+    now = now or datetime.now(timezone.utc)
+    marks = prune_marks(previous.get("deleted"), now)
+    cutoff = utc_stamp(now - timedelta(days=TRASH_DAYS))
+    before = {"categories": previous["categories"], "links": previous["links"],
+              "trash": [entry for entry in previous.get("trash") or [] if entry["deletedAt"] >= cutoff],
+              "readLater": prune_read_later(previous.get("readLater") or [], previous["settings"], now)}
+    for kind, arrangement in ARRANGEMENT.items():
+        content = lambda item: {key: value for key, value in item.items() if key not in arrangement and key != "editedAt"}
+        old = {item["id"]: item for item in previous[kind]}
+        for item in cleaned[kind]:
+            item.pop("editedAt", None)
+            was = old.get(item["id"])
+            if was and content(was) == content(item):
+                edited_at = was.get("editedAt")
+            else:
+                edited_at = stamp_after(now, (was or {}).get("editedAt"), marks[kind].get(item["id"]))
+            if edited_at:
+                item["editedAt"] = edited_at
+    restored = {link["id"] for link in cleaned["links"]}
+    for kind in marks:
+        present = {item["id"] for item in cleaned.get(kind) or []}
+        marks[kind] = {item_id: at for item_id, at in marks[kind].items() if item_id not in present}
+        for item in before[kind]:
+            if item["id"] in present or (kind == "trash" and item["id"] in restored):
+                continue
+            marks[kind][item["id"]] = stamp_after(now, item.get("editedAt"), item.get("addedAt"), item.get("deletedAt"))
+    cleaned["deleted"] = prune_marks(marks, now)
+    return cleaned
 
 
 def clean_read_later(items: object) -> list:
@@ -397,6 +489,8 @@ class Store:
         state = {"revision": revision, **json.loads(document)}
         # Pages added too long ago are gone as soon as their time is up, not at the next save.
         state["readLater"] = prune_read_later(state.get("readLater") or [], state["settings"])
+        # Always there, so sync can tell this server from one without deletion marks.
+        state["deleted"] = prune_marks(state.get("deleted"))
         return state
 
     def save(self, value: dict, backup: bool = True) -> dict:
@@ -422,6 +516,11 @@ class Store:
             if "readLater" not in value:
                 cleaned["readLater"] = previous.get("readLater") or []
             cleaned["readLater"] = prune_read_later(cleaned["readLater"], cleaned["settings"])
+            # The extension's sync brings the times of edits and deletions with it; any other save makes them.
+            if value.get("synced") is True and "deleted" in cleaned:
+                cleaned["deleted"] = prune_marks(cleaned["deleted"])
+            else:
+                with_marks(previous, cleaned)
             # When it last changed, for sync to order edits made elsewhere.
             cleaned["updatedAt"] = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
             old_links = {link["id"]: link for link in previous["links"]}

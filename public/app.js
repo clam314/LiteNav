@@ -98,10 +98,30 @@ function toast(message, action) {
 const opensNewTab = () => config?.settings?.openInNewTab !== false;
 const linkTarget = () => opensNewTab() ? ' target="_blank" rel="noopener noreferrer"' : ' rel="noreferrer"';
 function applyDisplaySettings() {
-  document.body.toggleAttribute('data-hide-companion-button', config?.settings?.showCompanionButton === false);
-  // 外观 (theme-boot.js applied the one last seen here before the page painted).
-  globalThis.litenavTheme?.set(config?.settings?.theme || 'dark');
+  document.body.toggleAttribute('data-hide-companion-button', !showsCompanionButton());
 }
+
+// 显示角色按钮 is this computer's own, as 外观 (theme-boot.js) and the companion's
+// settings are. Until chosen here, it is what the configuration had when
+// computers still shared it.
+const COMPANION_BUTTON_KEY = 'litenav.companionButton';
+let companionButton = null;
+function showsCompanionButton() {
+  if (companionButton === null) {
+    try { companionButton = localStorage.getItem(COMPANION_BUTTON_KEY); } catch { /* Storage blocked. */ }
+    if (companionButton === null && config) setCompanionButton(config.settings?.showCompanionButton !== false);
+  }
+  return companionButton !== 'hidden';
+}
+function setCompanionButton(shown) {
+  companionButton = shown ? 'shown' : 'hidden';
+  try { localStorage.setItem(COMPANION_BUTTON_KEY, companionButton); } catch { /* Lasts while the page is open. */ }
+}
+window.addEventListener('storage', (event) => {
+  if (event.key !== COMPANION_BUTTON_KEY) return;
+  companionButton = event.newValue;
+  applyDisplaySettings();
+});
 
 const THEME_CHOICES = [['dark', '深色'], ['light', '浅色'], ['system', '跟随系统']];
 
@@ -383,13 +403,13 @@ function servicesMarkup() {
 
 function displaySettingsMarkup() {
   const row = (name, title, hint, fallback = true) => '<label class="setting-switch"><span class="setting-switch-copy"><span class="setting-switch-title">' + title + '</span><span class="field-hint">' + hint + '</span></span>' +
-    '<input class="switch-input" type="checkbox" role="switch" data-setting="' + name + '"' + ((config.settings[name] ?? fallback) ? ' checked' : '') + '></label>';
-  const theme = config.settings.theme || 'dark';
+    '<input class="switch-input" type="checkbox" role="switch" data-setting="' + name + '"' + ((name === 'showCompanionButton' ? showsCompanionButton() : config.settings[name] ?? fallback) ? ' checked' : '') + '></label>';
+  const theme = globalThis.litenavTheme?.choice || 'dark';
   return '<section class="settings-section"><div class="section-heading">' + icon('grid', 22) + '<h2>显示</h2></div><div class="settings-card setting-switches">' +
-    '<div class="setting-switch setting-choice"><span class="setting-switch-copy"><span class="setting-switch-title" id="theme-label">外观</span><span class="field-hint">跟随系统时，会随电脑的浅色、深色模式自动切换。开启云同步时各台设备一起改。</span></span>' +
+    '<div class="setting-switch setting-choice"><span class="setting-switch-copy"><span class="setting-switch-title" id="theme-label">外观</span><span class="field-hint">跟随系统时，会随电脑的浅色、深色模式自动切换。只影响这台电脑。</span></span>' +
     '<div class="seg theme-seg" role="radiogroup" aria-labelledby="theme-label">' + THEME_CHOICES.map(([key, label]) => '<button type="button" class="seg-btn' + (key === theme ? ' is-active' : '') + '" role="radio" aria-checked="' + (key === theme) + '" data-action="set-theme" data-theme-choice="' + key + '">' + label + '</button>').join('') + '</div></div>' +
     row('openInNewTab', '在新标签页打开网站', '关闭后，网址和服务在当前页面打开。') +
-    row('showCompanionButton', '显示角色按钮', '关闭后右下角的角色设置按钮不再显示，角色本身按原有设置继续显示；需要调整角色时重新打开这里。') +
+    row('showCompanionButton', '显示角色按钮', '关闭后右下角的角色设置按钮不再显示，角色本身按原有设置继续显示；需要调整角色时重新打开这里。只影响这台电脑。') +
     row('showRecent', '显示最近使用', '首页列出最近打开过的网址（不含常用）。打开记录只保存在这台电脑的浏览器里。') +
     row('sortFavoritesByUse', '常用按使用频率排序', '最近一段时间打开得越多越靠前（两周前的打开只算一半）；点“整理”时仍可拖动调整手动顺序。', false) +
     '</div></section>';
@@ -1129,17 +1149,10 @@ async function handleAction(button) {
       break;
     case 'set-theme': {
       const next = button.dataset.themeChoice;
-      const previous = config.settings.theme || 'dark';
-      if (next === previous) break;
-      // At once; the setting follows.
+      if (next === globalThis.litenavTheme?.choice) break;
       globalThis.litenavTheme?.set(next);
-      try {
-        await mutate((state) => { state.settings = { ...state.settings, theme: next }; });
-        toast('外观已改为' + THEME_CHOICES.find(([key]) => key === next)[1]);
-      } catch (error) {
-        globalThis.litenavTheme?.set(previous);
-        throw error;
-      }
+      render();
+      toast('外观已改为' + THEME_CHOICES.find(([key]) => key === next)[1]);
       break;
     }
     case 'add-read-later': openReadLaterDialog(); break;
@@ -1323,6 +1336,12 @@ document.addEventListener('change', async (event) => {
     sortFavoritesByUse: value ? '常用将按使用频率排序' : '常用将按手动顺序排列',
     readLaterCleanup: value ? '稍后读将在加入 ' + (config.settings.readLaterDays ?? 30) + ' 天后自动清理' : '稍后读不再自动清理',
   };
+  if (name === 'showCompanionButton') {
+    setCompanionButton(value);
+    applyDisplaySettings();
+    toast(notes[name]);
+    return;
+  }
   try {
     // 稍后读's countdowns depend on the switch.
     await mutate((state) => { state.settings = { ...state.settings, [name]: value }; }, { renderPage: name === 'readLaterCleanup' });
@@ -1785,7 +1804,7 @@ function syncSectionMarkup() {
 const serverLabel = (url) => { try { return new URL(url).host; } catch { return url || ''; } };
 
 function syncCardMarkup() {
-  const intro = '<p class="settings-description">在多台电脑之间同步网址、分类、服务、设置和角色偏好。每台设备都可以离线修改，联网后自动合并。</p>';
+  const intro = '<p class="settings-description">在多台电脑之间同步网址、分类、服务和设置。每台设备都可以离线修改，联网后自动合并。外观和角色陪伴的设置各台电脑分开，不会同步。</p>';
   if (!syncStatus) return '<div class="sync-head">' + intro + '</div><p class="field-hint">正在读取同步状态…</p>';
   if (!syncStatus.enabled) {
     return '<div class="sync-head">' + intro + '<div class="settings-actions"><button class="btn btn-secondary" data-action="sync-server">' + icon('server', 16) + '连接自建服务器</button><button class="btn btn-primary" data-action="sync-enable">' + icon('cloud', 16) + '用 Chrome 账号同步</button></div></div>' +

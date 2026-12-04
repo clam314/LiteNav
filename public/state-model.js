@@ -17,6 +17,9 @@ export const TRASH_DAYS = 30;
 export const TRASH_LIMIT = 200;
 // 稍后读: pages kept to read later, no more than this many.
 export const READ_LATER_LIMIT = 300;
+// Deletion marks (see withMarks): kept this long, the newest so many of each kind.
+export const MARK_DAYS = 180;
+export const MARK_LIMITS = Object.freeze({ categories: 200, links: 500, trash: 200, readLater: 200 });
 
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
@@ -132,6 +135,8 @@ export function validateState(value) {
     const area = pick(item, 'area', 'directory');
     if (area !== 'directory' && area !== 'archive') throw new StateError('分类位置不正确');
     if (area === 'archive') cleaned.area = 'archive';
+    const editedAt = editStamp(item.editedAt);
+    if (editedAt) cleaned.editedAt = editedAt;
     cleanedCategories.push(cleaned);
   });
   const cleanedLinks = [];
@@ -168,6 +173,8 @@ export function validateState(value) {
     for (const [field, label, maximum] of [['description', '入口说明', 500], ['server', '服务器名称', 100], ['container', '容器名称', 100], ['serviceGroup', '服务分组', 80]]) {
       if (has(item, field)) cleaned[field] = textField(item[field], label, maximum);
     }
+    const editedAt = editStamp(item.editedAt);
+    if (editedAt) cleaned.editedAt = editedAt;
     cleanedLinks.push(cleaned);
   });
   const supplied = pick(value, 'settings', {});
@@ -184,7 +191,8 @@ export function validateState(value) {
     // 稍后读: pages added more than readLaterDays ago go, when cleanup is on.
     readLaterCleanup: switchField(pick(supplied, 'readLaterCleanup', true), '稍后读自动清理'),
     readLaterDays: integer(pick(supplied, 'readLaterDays', 30), '稍后读保留天数', 1, 365),
-    // 外观: dark (as before), light, or whatever the system uses.
+    // 外观 and 显示角色按钮 are each computer's own now (theme-boot.js, app.js);
+    // kept for pages and devices of older builds, which still share them.
     theme: pick(supplied, 'theme', 'dark'),
   };
   if (!THEMES.includes(settings.theme)) throw new StateError('外观设置不正确');
@@ -193,7 +201,7 @@ export function validateState(value) {
   const readLater = value.readLater;
   const cleaned = { categories: cleanedCategories, links: cleanedLinks, settings,
     readLater: readLater !== null && readLater !== undefined ? cleanReadLater(readLater) : [] };
-  // Companion preferences, which server.py keeps for the extension's 云同步.
+  // Companion preferences, which older builds shared through 云同步.
   const prefs = value.prefs;
   if (prefs !== null && prefs !== undefined) {
     if (!isObject(prefs) || JSON.stringify(prefs).length > 65536) throw new StateError('角色偏好格式不正确');
@@ -203,6 +211,7 @@ export function validateState(value) {
     const entries = cleanTrash(value.trash, new Set(cleanedLinks.map((link) => link.id)));
     if (entries.length) cleaned.trash = entries;
   }
+  if (value.deleted !== null && value.deleted !== undefined) cleaned.deleted = cleanMarks(value.deleted);
   return cleaned;
 }
 
@@ -214,6 +223,12 @@ function isoStamp(value, label) {
   const time = ISO_TIME.test(text) ? Date.parse(text) : NaN;
   if (Number.isNaN(time)) throw new StateError(label + '格式不正确');
   return new Date(time).toISOString();
+}
+
+// When an item was last edited; anything else is as good as no stamp.
+function editStamp(value) {
+  if (!value) return null;
+  try { return isoStamp(value, '修改时间'); } catch { return null; }
 }
 
 const byAddedAt = (a, b) => (a.addedAt < b.addedAt ? 1 : a.addedAt > b.addedAt ? -1 : 0);
@@ -312,6 +327,88 @@ export function withTrash(previous, cleaned, { keepPrevious, recordRemoved, now 
   const result = { ...cleaned };
   if (kept.length) result.trash = kept;
   else delete result.trash;
+  return result;
+}
+
+// Deletion marks: when each category, site, 回收站 entry and 稍后读 page was
+// deleted, by id. 回收站 can be emptied; the marks stay, so a copy that has not
+// heard of the deletion (another device's, or one that overwrote ours on the
+// sync channel) does not bring the item back. An item is never both in its
+// list and marked.
+export const emptyMarks = () => ({ categories: {}, links: {}, trash: {}, readLater: {} });
+
+export const markOf = (marks, kind, id) => (marks?.[kind] && Object.hasOwn(marks[kind], id) ? marks[kind][id] : null);
+
+export function cleanMarks(value) {
+  if (!isObject(value)) throw new StateError('删除记录格式不正确');
+  const result = emptyMarks();
+  for (const kind of Object.keys(result)) {
+    const marks = pick(value, kind, {});
+    if (!isObject(marks)) throw new StateError('删除记录格式不正确');
+    result[kind] = Object.fromEntries(Object.entries(marks).map(([id, at]) => [textField(id, '删除记录', 100), isoStamp(at, '删除时间')]));
+  }
+  return result;
+}
+
+const daysBefore = (now, days) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
+
+export function pruneMarks(marks, now = new Date()) {
+  const result = emptyMarks();
+  for (const kind of Object.keys(result)) {
+    // A 回收站 entry is gone everywhere after TRASH_DAYS, and needs no mark then.
+    const cutoff = daysBefore(now, kind === 'trash' ? TRASH_DAYS : MARK_DAYS);
+    result[kind] = Object.fromEntries(Object.entries(marks?.[kind] || {}).filter(([, at]) => at >= cutoff)
+      .sort(([a, x], [b, y]) => (x < y ? 1 : x > y ? -1 : a < b ? -1 : 1)).slice(0, MARK_LIMITS[kind]));
+  }
+  return result;
+}
+
+// What has passed its time in 回收站, 稍后读 and the deletion marks goes.
+export function expire(document, now = new Date()) {
+  const cutoff = daysBefore(now, TRASH_DAYS);
+  return { ...document, trash: (document.trash || []).filter((entry) => entry.deletedAt >= cutoff).sort(newestFirst).slice(0, TRASH_LIMIT),
+    readLater: pruneReadLater(document.readLater || [], document.settings, now), deleted: pruneMarks(document.deleted, now) };
+}
+
+// Now, or just after the given times when another device's clock is ahead.
+export function stampAfter(now, ...stamps) {
+  return new Date(Math.max(now.getTime(), ...stamps.filter(Boolean).map((stamp) => Date.parse(stamp) + 1).filter(Number.isFinite))).toISOString();
+}
+
+// Arranging is not editing: dragging one site renumbers all its neighbours.
+export const ARRANGEMENT = { categories: ['order', 'column'], links: ['order', 'pinnedOrder', 'pinned'] };
+
+export function sameContent(kind, a, b) {
+  const skipped = [...(ARRANGEMENT[kind] || []), 'editedAt'];
+  const content = (item) => JSON.stringify(Object.entries(item).filter(([key, value]) => !skipped.includes(key) && value !== undefined).sort(([x], [y]) => (x < y ? -1 : 1)));
+  return content(a) === content(b);
+}
+
+// Stamps what a save edited or added, and marks what it deleted. What the page
+// sent of either is ignored: only the previous copy tells what changed.
+export function withMarks(previous, cleaned, now = new Date()) {
+  const before = expire(previous, now);
+  const result = { ...cleaned };
+  for (const kind of ['categories', 'links']) {
+    const old = new Map(previous[kind].map((item) => [item.id, item]));
+    result[kind] = cleaned[kind].map(({ editedAt: _sent, ...item }) => {
+      const was = old.get(item.id);
+      const editedAt = was && sameContent(kind, was, item) ? was.editedAt : stampAfter(now, was?.editedAt, markOf(before.deleted, kind, item.id));
+      return editedAt ? { ...item, editedAt } : item;
+    });
+  }
+  const restored = new Set(result.links.map((link) => link.id));
+  const deleted = {};
+  for (const kind of Object.keys(emptyMarks())) {
+    const present = new Set((result[kind] || []).map((item) => item.id));
+    const marks = new Map(Object.entries(before.deleted[kind]).filter(([id]) => !present.has(id)));
+    for (const item of before[kind]) {
+      if (present.has(item.id) || (kind === 'trash' && restored.has(item.id))) continue;
+      marks.set(item.id, stampAfter(now, item.editedAt, item.addedAt, item.deletedAt));
+    }
+    deleted[kind] = Object.fromEntries(marks);
+  }
+  result.deleted = pruneMarks(deleted, now);
   return result;
 }
 

@@ -1,17 +1,31 @@
-// Keeps this browser's configuration and companion preferences in step with
-// the copy on a sync channel: Chrome account sync or a self-hosted server. Each run reads the
+// Keeps this browser's configuration in step with the copy on a sync channel: Chrome account sync or a self-hosted server. Each run reads the
 // channel, merges it with the local copy against the copy both had after the
 // previous run (the base), stores the result here and sends it back when the
 // channel lacks any of it. Extension pages and the background worker both run
 // it; one Web Lock keeps runs from overlapping.
-import { documentOf, memoryLock, webLock } from './local-store.js';
-import { mergeDocuments, sameDocument } from './sync-merge.js';
-import { validateState } from './state-model.js';
+import { documentOf, syncDocumentOf, memoryLock, webLock } from './local-store.js';
+import { mergeDocuments, replaceDocument, sameDocument, withoutMarks } from './sync-merge.js';
+import { emptyMarks, expire, validateState } from './state-model.js';
 
 export const SYNC_KEY = 'litenav.sync';
 
 const latest = (...stamps) => stamps.filter(Boolean).sort().pop() || null;
 const later = (a, b) => Boolean(a) && (!b || a > b);
+
+// Chrome account sync keeps whichever device wrote last, even if that one had
+// not received what another just wrote. So each copy says which writes it was
+// made from (seen: writes counted per device), and a copy made without the
+// last one synced here is told apart from one that changed it.
+const includes = (seen, known) => !seen || Object.entries(known || {}).every(([id, count]) => (seen[id] || 0) >= count);
+const joinSeen = (a, b) => {
+  const result = { ...a };
+  for (const [id, count] of Object.entries(b || {})) result[id] = Math.max(result[id] || 0, count);
+  return result;
+};
+
+// A copy from a build or server without deletion marks is not written again
+// just to add them: it would drop them, and the two would never agree.
+const upToDate = (document, remote) => remote.deleted ? sameDocument(document, remote) : sameDocument(withoutMarks(document), withoutMarks(remote));
 
 const summary = (document) => ({ links: document?.links?.length || 0, categories: document?.categories?.length || 0 });
 
@@ -32,15 +46,6 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
     bytes: meta.bytes || 0, deviceId: meta.deviceId, remote: meta.remote || null,
   });
 
-  // configEditedAt is when someone last changed the sites, categories or
-  // settings here: whether this copy holds data of its own. The companion
-  // writes its preferences on its own at startup, so they do not count.
-  async function localDocument(record) {
-    const prefs = await store.prefs();
-    return { document: { ...documentOf(record), prefs: prefs?.value ?? null }, editedAt: latest(record.editedAt, prefs?.editedAt),
-      configEditedAt: record.editedAt || null, prefs };
-  }
-
   // Whether the synced copy's configuration was ever edited (channels from
   // before the field say so through editedAt).
   const remoteConfigEdited = (remote) => remote ? (remote.configEditedAt !== undefined ? remote.configEditedAt : remote.editedAt) || null : null;
@@ -59,8 +64,9 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
     let conflicts = 0;
     let holding = false;
     const { record } = await store.transact(async (current) => {
-      const local = await localDocument(current);
-      const ownData = Boolean(local.configEditedAt);
+      const local = { document: syncDocumentOf(current), editedAt: current.editedAt || null };
+      // Edited by someone here: this copy holds data of its own.
+      const ownData = Boolean(local.editedAt);
       // Nothing synced yet and nothing of its own: a browser shares nothing.
       // Another device's copy may still be on its way (Chrome account sync
       // takes a while), and its starter sites must not get there first.
@@ -72,11 +78,15 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
       // before this one's data reached it) never removes edited data here.
       if (remote && mode === 'merge' && ownData && !remoteEdited) mode = 'local';
       let merged;
-      if (!remote || mode === 'local') merged = local.document;
+      if (!remote) merged = local.document;
+      else if (mode === 'local') merged = replaceDocument(local.document, remote.document, now());
       // A copy from a build or server without 稍后读 has none to take: this one's stays.
-      else if (mode === 'remote') merged = { ...remote.document, prefs: remote.document.prefs ?? local.document.prefs, readLater: remote.document.readLater ?? local.document.readLater };
+      else if (mode === 'remote') merged = { ...remote.document, readLater: remote.document.readLater ?? local.document.readLater, deleted: remote.document.deleted ?? emptyMarks() };
       else {
-        const result = mergeDocuments(meta.base, local.document, remote.document, { preferLocal: later(local.editedAt, remote.editedAt) });
+        // A copy that never saw our last write is compared with the one before it.
+        const trusted = includes(remote.seen, meta.seen);
+        const result = mergeDocuments(trusted ? meta.base : meta.fork || meta.base, local.document, remote.document,
+          { preferLocal: later(local.editedAt, remote.editedAt), trusted, now: now() });
         merged = result.document;
         // Without a base (the first sync) differences are not edits made on both sides.
         conflicts = meta.base ? result.conflicts.filter((item) => item.kind !== 'duplicate-url').length : 0;
@@ -84,10 +94,10 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
         try { validateState(merged); }
         catch { merged = later(local.editedAt, remote.editedAt) ? local.document : remote.document; }
       }
-      const config = documentOf(merged);
-      pushed = { merged, editedAt: latest(local.editedAt, remote?.editedAt), configEditedAt: latest(local.configEditedAt, remoteEdited) };
-      if (merged.prefs && !sameDocument(merged.prefs, local.document.prefs)) await store.setPrefs(merged.prefs, { origin: 'sync' });
-      if (sameDocument(config, documentOf(local.document))) return {};
+      merged = expire(merged, now());
+      const config = syncDocumentOf(merged);
+      pushed = { editedAt: latest(local.editedAt, remote?.editedAt), configEditedAt: latest(local.editedAt, remoteEdited) };
+      if (sameDocument(config, syncDocumentOf(local.document))) return {};
       // Replacing this copy wholesale is always backed up first.
       // The device that deleted a site already put it in 回收站, or emptied
       // that on purpose; only a copy from a build without one leaves it to us.
@@ -99,15 +109,26 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
     }
     // The stored copy is the cleaned one; send exactly that.
     // trash goes out even when empty: a server keeps the 回收站 a save leaves out.
-    const document = { ...documentOf(record), trash: record.trash || [], prefs: pushed.merged.prefs ?? null };
+    // Companion preferences belong to each computer. The ones builds before that
+    // shared stay on the channel as they are, for devices still on such a build.
+    const document = { ...syncDocumentOf(record), prefs: remote?.document.prefs ?? null };
     let bytes = meta.bytes || remote?.bytes || 0;
     let writer = remote ? { thisDevice: Boolean(remote.deviceId) && remote.deviceId === deviceId, writtenAt: remote.writtenAt || null } : null;
-    if (!remote || !sameDocument(document, remote.document)) {
+    // What the next run compares with: the copy now on the channel, and the one
+    // our own writes since another device's replaced (fork), in case that
+    // device writes again without having seen them.
+    let { count = 0, fork = null } = meta;
+    let seen = remote?.seen || null;
+    if (!writer?.thisDevice) fork = null;
+    if (!remote || !upToDate(document, remote.document)) {
       const writtenAt = now().toISOString();
-      ({ bytes } = await channel.write(document, { editedAt: pushed.editedAt, configEditedAt: pushed.configEditedAt, deviceId, writtenAt }));
+      fork ||= remote?.document || null;
+      count = Math.max(count, remote?.seen?.[deviceId] || 0) + 1;
+      seen = { ...joinSeen(meta.seen, remote?.seen), [deviceId]: count };
+      ({ bytes } = await channel.write(document, { editedAt: pushed.editedAt, configEditedAt: pushed.configEditedAt, deviceId, writtenAt, seen }));
       writer = { thisDevice: true, writtenAt };
     }
-    return writeMeta({ ...meta, enabled: true, deviceId, base: document, pendingMode: null, state: 'idle', lastSyncedAt: now().toISOString(), lastError: null, conflicts, bytes, remote: writer });
+    return writeMeta({ ...meta, enabled: true, deviceId, base: document, fork, seen, count, pendingMode: null, state: 'idle', lastSyncedAt: now().toISOString(), lastError: null, conflicts, bytes, remote: writer });
   }
 
   // A server refuses a write when its copy changed after the read (409):
@@ -138,21 +159,22 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
       const remote = await (await channelOf(provider)).read();
       if (!remote) return { remote: null };
       if (remote.incomplete) return { remote: { incomplete: true } };
-      const local = await localDocument(await store.record());
+      const record = await store.record();
+      const local = syncDocumentOf(record);
       // editedAt is the configuration's: whether either side has data of its own to choose from.
-      return { remote: { ...summary(remote.document), editedAt: remoteConfigEdited(remote), writtenAt: remote.writtenAt, same: sameDocument(documentOf(remote.document), documentOf(local.document)) },
-        local: { ...summary(local.document), editedAt: local.configEditedAt } };
+      return { remote: { ...summary(remote.document), editedAt: remoteConfigEdited(remote), writtenAt: remote.writtenAt, same: sameDocument(withoutMarks(documentOf(remote.document)), withoutMarks(documentOf(local))) },
+        local: { ...summary(local), editedAt: record.editedAt || null } };
     },
 
     // Sync stays on even if this first run fails (offline, quota): later runs retry it.
     enable(mode = 'merge', { provider = 'chrome', server = null } = {}) {
-      return guarded(async (meta) => runLocked(await writeMeta({ ...meta, enabled: true, provider, server, base: null, pendingMode: mode, state: 'idle', lastError: null })));
+      return guarded(async (meta) => runLocked(await writeMeta({ ...meta, enabled: true, provider, server, base: null, fork: null, seen: null, pendingMode: mode, state: 'idle', lastError: null })));
     },
 
     // Turning sync off keeps both copies; the base is forgotten so turning it
     // on again starts with a fresh choice.
     async disable() {
-      return withLock(async () => status(await writeMeta({ ...(await readMeta()), enabled: false, base: null, pendingMode: null, state: 'off', lastError: null })));
+      return withLock(async () => status(await writeMeta({ ...(await readMeta()), enabled: false, base: null, fork: null, seen: null, pendingMode: null, state: 'off', lastError: null })));
     },
 
     run() {

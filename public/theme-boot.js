@@ -1,8 +1,7 @@
 // 外观: sets <html data-theme="dark|light"> before the page paints, from the
-// choice last seen in this browser, so a light page never flashes dark while
-// the configuration loads. 跟随系统 follows the system as it changes.
-// A classic script, loaded in <head>; app.js calls litenavTheme.set() with
-// the synced setting once it has the configuration.
+// choice made in this browser: each computer has its own, whatever the
+// configuration says. 跟随系统 follows the system as it changes.
+// A classic script, loaded in <head>; app.js calls litenavTheme.set() from 设置.
 (() => {
   const KEY = 'litenav.theme';
   const CHOICES = ['dark', 'light', 'system'];

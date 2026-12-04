@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createLocalStore, memoryLock, STATE_KEY, BACKUP_KEEP } from '../public/local-store.js';
-import { mergeDocuments, emptyDocument } from '../public/sync-merge.js';
+import { mergeDocuments, emptyDocument, withoutMarks } from '../public/sync-merge.js';
 import { createChromeSyncChannel, encodeDocument, decodeDocument, META_KEY, SyncQuotaError } from '../public/sync-chrome.js';
 import { createSyncEngine } from '../public/sync-engine.js';
 import { createLocalBackend } from '../public/local-backend.js';
@@ -209,24 +209,22 @@ test('two devices converge, keeping offline edits from both', async () => {
   assert.equal((await laptop.store.state()).revision, revision);
 });
 
-test('companion preferences sync key by key', async () => {
+test('companion preferences older builds shared stay on the channel untouched', async () => {
   const cloud = fakeArea();
   const one = device(cloud);
-  const two = device(cloud, clock('2026-11-26T09:00:00Z'));
-  await one.edit((state) => { state.settings.timeout = 6; });
-  await one.store.setPrefs({ enabled: true, games: ['bd2'], rotation: 5 });
+  await one.edit((state) => { state.links.push(site('keep', 'https://keep.example')); });
   await one.engine.enable();
-  // The companion writes its own preferences at startup on a fresh browser.
-  await two.store.setPrefs({ enabled: false, games: ['bd2'], rotation: 5 });
-  await two.engine.enable();
-  assert.deepEqual((await two.store.prefs()).value, { enabled: true, games: ['bd2'], rotation: 5 });
-  assert.equal((await two.store.prefs()).origin, 'sync');
-  await one.store.setPrefs({ enabled: true, games: ['bd2', 'nikke'], rotation: 5 });
-  await two.store.setPrefs({ enabled: true, games: ['bd2'], rotation: 10 });
+  const channel = createChromeSyncChannel({ area: cloud });
+  const prefs = { enabled: true, games: ['bd2'] };
+  await channel.write({ ...(await channel.read()).document, prefs }, { editedAt: '2026-11-26T08:00:00.000Z', deviceId: 'old-build' });
+  const before = JSON.stringify(cloud.data);
   await one.engine.run();
-  await two.engine.run();
+  assert.equal(JSON.stringify(cloud.data), before, 'they alone are no reason to write');
+  await one.edit((state) => { state.settings.timeout = 6; });
   await one.engine.run();
-  for (const side of [one, two]) assert.deepEqual((await side.store.prefs()).value, { enabled: true, games: ['bd2', 'nikke'], rotation: 10 });
+  const { document } = await channel.read();
+  assert.deepEqual([document.settings.timeout, document.prefs], [6, prefs]);
+  assert.ok(!JSON.stringify(one.area.data[STATE_KEY]).includes('bd2'), 'and none reach this computer');
 });
 
 test('turning sync on with data on both sides can replace either one', async () => {
@@ -298,14 +296,11 @@ test('a fresh browser shares nothing while the cloud is empty, then takes the ot
   const cloud = fakeArea();
   const laptop = device(cloud);
   const fresh = device(cloud, clock('2026-11-27T09:00:00Z'));
-  // Its companion wrote preferences at startup; that is not data of its own.
-  await fresh.store.setPrefs({ enabled: false });
   // Turned on before the laptop's copy arrived (Chrome sync takes a while).
   const waiting = await fresh.engine.enable();
   assert.equal(waiting.state, 'empty');
   assert.deepEqual(Object.keys(cloud.data), [], 'starter sites are not shared');
   await laptop.edit((state) => { state.links = state.links.filter((link) => link.id !== 'chatgpt'); state.links.push(site('laptop', 'https://laptop.example')); });
-  await laptop.store.setPrefs({ enabled: true });
   await laptop.engine.enable();
   // The laptop's copy arrives: the fresh browser takes it as it is.
   const status = await fresh.engine.run();
@@ -313,7 +308,6 @@ test('a fresh browser shares nothing while the cloud is empty, then takes the ot
   assert.equal(status.remote.thisDevice, false);
   const ids_ = ids(await fresh.store.state());
   assert.ok(ids_.includes('laptop') && !ids_.includes('chatgpt'), 'a starter site deleted elsewhere stays deleted');
-  assert.deepEqual((await fresh.store.prefs()).value, { enabled: true }, 'and the companion preferences with it');
   assert.equal((await laptop.engine.status()).remote.thisDevice, true);
 });
 
@@ -382,4 +376,164 @@ test('undoing an import leaves 回收站 alone', async () => {
   const next = await one.store.state();
   await one.store.save({ ...next, links: next.links.filter((link) => link.id !== 'imported'), trashRemoved: false });
   assert.equal((await one.store.state()).trash, undefined);
+});
+
+// Each Chrome has its own copy of the sync storage, and the last to write wins.
+async function lossyPair() {
+  const [first, second] = [fakeArea(), fakeArea()];
+  const now = clock();
+  const [a, b] = [device(first, now), device(second, now)];
+  const deliver = (from, to) => {
+    for (const key of Object.keys(to.data)) delete to.data[key];
+    Object.assign(to.data, structuredClone(from.data));
+  };
+  await a.edit((state) => { state.links.push(site('keep', 'https://keep.example')); });
+  await a.engine.enable();
+  deliver(first, second);
+  await b.engine.enable();
+  return { a, b, toA: () => deliver(second, first), toB: () => deliver(first, second) };
+}
+const without = (id) => (state) => { state.links = state.links.filter((link) => link.id !== id); };
+const has = async (side, id) => ids(await side.store.state()).includes(id);
+
+test('arranging sites or pinning one does not bring back what another device deleted', async () => {
+  for (const arrange of [
+    (state) => { state.links.filter((link) => link.categoryId === 'ai').reverse().forEach((link, index) => { link.order = index; }); },
+    (state) => { state.links.find((link) => link.id === 'keep').pinned = true; },
+  ]) {
+    const cloud = fakeArea();
+    const now = clock();
+    const [a, b] = [device(cloud, now), device(cloud, now)];
+    await a.edit((state) => { state.links.push(site('keep', 'https://keep.example')); });
+    await a.engine.enable();
+    await b.engine.enable();
+    await a.edit(without('keep'));
+    await b.edit(arrange);
+    for (const side of [a, b, a]) await side.engine.run();
+    for (const side of [a, b]) {
+      assert.equal(await has(side, 'keep'), false);
+      assert.deepEqual((await side.store.state()).trash.map((entry) => entry.id), ['keep']);
+    }
+  }
+});
+
+test('an edit made after the deletion elsewhere keeps the site, an earlier one does not', async () => {
+  for (const editFirst of [true, false]) {
+    const cloud = fakeArea();
+    const now = clock();
+    const [a, b] = [device(cloud, now), device(cloud, now)];
+    await a.edit((state) => { state.links.push(site('keep', 'https://keep.example')); });
+    await a.engine.enable();
+    await b.engine.enable();
+    const steps = [() => b.edit((state) => { state.links.find((link) => link.id === 'keep').name = 'renamed'; }), () => a.edit(without('keep'))];
+    for (const step of editFirst ? steps : steps.reverse()) await step();
+    for (const side of [a, b, a]) await side.engine.run();
+    for (const side of [a, b]) assert.equal(await has(side, 'keep'), !editFirst);
+  }
+});
+
+test('a device writing over another\'s write in Chrome sync undoes neither its deletion nor its addition', async () => {
+  for (const change of [(b) => b.edit((state) => { state.settings.openInNewTab = false; }), (b) => b.edit((state) => { state.links.push(site('theirs', 'https://theirs.example')); })]) {
+    const { a, b, toA, toB } = await lossyPair();
+    await a.edit((state) => { without('keep')(state); state.links.push(site('mine', 'https://mine.example')); state.settings.timeout = 13; });
+    await a.edit((state) => { state.trash = []; });
+    await a.engine.run();
+    await change(b);
+    await b.engine.run();
+    toA();
+    await a.engine.run();
+    toB();
+    await b.engine.run();
+    for (const side of [a, b]) {
+      assert.equal(await has(side, 'keep'), false, 'deleted, though 回收站 was emptied');
+      assert.equal(await has(side, 'mine'), true);
+      assert.equal((await side.store.state()).settings.timeout, 13);
+      assert.equal((await side.store.state()).trash, undefined);
+    }
+    assert.deepEqual(ids(await a.store.state()), ids(await b.store.state()));
+  }
+});
+
+test('turning sync off and on again with 合并 keeps deletions', async () => {
+  const cloud = fakeArea();
+  const now = clock();
+  const [a, b] = [device(cloud, now), device(cloud, now)];
+  await a.edit((state) => { state.links.push(site('keep', 'https://keep.example')); });
+  await a.engine.enable();
+  await b.engine.enable();
+  await b.engine.disable();
+  await a.edit(without('keep'));
+  await a.engine.run();
+  await b.edit((state) => { state.links.push(site('new', 'https://new.example')); });
+  await b.engine.enable('merge');
+  await a.engine.run();
+  for (const side of [a, b]) assert.deepEqual([await has(side, 'keep'), await has(side, 'new')], [false, true]);
+});
+
+test('a copy from a build without deletion marks is not rewritten just to add them', async () => {
+  const cloud = fakeArea();
+  const one = device(cloud);
+  await one.edit((state) => { state.links.push(site('keep', 'https://keep.example')); });
+  await one.engine.enable();
+  const channel = createChromeSyncChannel({ area: cloud });
+  const { document } = await channel.read();
+  // What an older build leaves after its own run: the same, without stamps and marks.
+  await channel.write(withoutMarks(document), { editedAt: '2026-11-26T08:00:00.000Z', deviceId: 'old-build' });
+  const before = JSON.stringify(cloud.data);
+  await one.engine.run();
+  await one.engine.run();
+  assert.equal(JSON.stringify(cloud.data), before);
+});
+
+test('random edits on three devices over a lossy channel end up as last decided', async () => {
+  for (let seedNumber = 1; seedNumber <= 40; seedNumber += 1) {
+    let random = seedNumber;
+    const next = (limit) => { random = (random * 1103515245 + 12345) & 0x7fffffff; return Math.floor(random / 0x80000000 * limit); };
+    const central = fakeArea();
+    const now = clock();
+    const deliver = (from, to) => {
+      for (const key of Object.keys(to.data)) delete to.data[key];
+      Object.assign(to.data, structuredClone(from.data));
+    };
+    const sides = Array.from({ length: 3 }, () => ({ cloud: fakeArea() })).map(({ cloud }) => ({ cloud, dirty: false, ...device(cloud, now) }));
+    const expected = new Map([['s0', true]]);
+    const sync = async (side) => {
+      const before = JSON.stringify(side.cloud.data);
+      assert.equal((await side.engine.run()).state, 'idle');
+      const wrote = JSON.stringify(side.cloud.data) !== before;
+      side.dirty ||= wrote;
+      return wrote;
+    };
+    await sides[0].edit((state) => { state.links.push(site('s0', 'https://s0.example')); });
+    await sides[0].engine.enable();
+    deliver(sides[0].cloud, central);
+    for (const side of sides.slice(1)) { deliver(central, side.cloud); await side.engine.enable(); }
+    for (let step = 1; step <= 50; step += 1) {
+      const side = sides[next(3)];
+      const action = next(10);
+      const mine = (await side.store.state()).links.filter((link) => expected.has(link.id));
+      const picked = mine[next(mine.length || 1)]?.id;
+      if (action < 2) { await side.edit((state) => { state.links.push(site('s' + step, 'https://s' + step + '.example')); }); expected.set('s' + step, true); }
+      else if (action === 2 && picked) { await side.edit(without(picked)); expected.set(picked, false); }
+      else if (action === 3 && picked) { await side.edit((state) => { state.links.find((link) => link.id === picked).name = 'edit ' + step; }); expected.set(picked, true); }
+      else if (action === 4) await side.edit((state) => { [...state.links].reverse().forEach((link, index) => { link.order = index; }); });
+      else if (action === 5) await side.edit((state) => { state.trash = []; });
+      else if (action < 8) await sync(side);
+      // The account keeps what arrives last; now and then this device's write is the one lost.
+      else if (side.dirty && next(4)) { deliver(side.cloud, central); side.dirty = false; }
+      else { deliver(central, side.cloud); side.dirty = false; }
+    }
+    let quiet = 0;
+    for (let round = 0; quiet < 2; round += 1) {
+      assert.ok(round < 20, 'seed ' + seedNumber + ': the devices keep rewriting each other');
+      let wrote = false;
+      for (const side of sides) {
+        deliver(central, side.cloud);
+        if (await sync(side)) { wrote = true; deliver(side.cloud, central); }
+      }
+      quiet = wrote ? 0 : quiet + 1;
+    }
+    const present = [...expected].filter(([, kept]) => kept).map(([id]) => id).sort();
+    for (const side of sides) assert.deepEqual(ids(await side.store.state()).filter((id) => expected.has(id)), present, 'seed ' + seedNumber);
+  }
 });
