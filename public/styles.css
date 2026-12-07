@@ -639,6 +639,10 @@ input, select, textarea { min-width: 0; }
 .sync-error { margin-top: 10px; padding: 9px 12px; border: 1px solid var(--danger-line); border-radius: 10px; color: var(--danger); background: var(--danger-soft); font-size: 13px; }
 .sync-choice { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .sync-choice strong { display: block; font-weight: 600; }
+.sync-scope { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.sync-scope h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+.sync-scope-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin-top: 10px; }
+.sync-scope-list input:disabled { cursor: default; }
 
 /* 插件版本 (Chrome extension) */
 .update-pill {

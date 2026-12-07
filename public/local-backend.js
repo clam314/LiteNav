@@ -108,6 +108,11 @@ export function createLocalBackend({ store, knownSites, sync, monitor, linkCheck
       }
       if (body.action === 'disable') return { status: await sync.disable() };
       if (body.action === 'now') return { status: await sync.run() };
+      // Which sections (sync-scope.js) this computer syncs.
+      if (body.action === 'scope') {
+        if (!body.scope || typeof body.scope !== 'object' || Object.values(body.scope).some((value) => typeof value !== 'boolean')) throw new StateError('同步内容不正确');
+        return { status: await sync.setScope(body.scope) };
+      }
       throw new StateError('同步操作不正确');
     },
   };

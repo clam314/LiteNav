@@ -9,6 +9,7 @@ const paths = {
   layers: '<path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/>',
   book: '<path d="M12 5v16M3 3h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5v16h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3Z"/>',
   play: '<path d="m9 5 11 7-11 7Z"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.3"/><rect x="14" y="3" width="7" height="7" rx="1.3"/><rect x="3" y="14" width="7" height="7" rx="1.3"/><rect x="14" y="14" width="7" height="7" rx="1.3"/>',
   server: '<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M11 6.5h6M11 17.5h6"/>',
   settings: '<path d="m9 3-.6 2.5-2 .9L4 5.7 2.5 8.3l1.8 1.8v2.3l-1.8 1.8L4 16.8l2.4-.7 2 .9L9 20h3l.6-3 2-.9 2.4.7 1.5-2.6-1.8-1.8v-2.3l1.8-1.8L17 5.7l-2.4.7-2-.9L12 3Z" transform="translate(1 0)"/><circle cx="11.5" cy="11.5" r="3"/>',

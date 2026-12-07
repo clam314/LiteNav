@@ -6,6 +6,8 @@
 import { documentOf, syncDocumentOf, memoryLock, webLock } from './local-store.js';
 import { mergeDocuments, replaceDocument, sameDocument, withoutMarks } from './sync-merge.js';
 import { emptyMarks, expire, validateState } from './state-model.js';
+import { DOCUMENT_SECTIONS, PERSONAL_LIMIT, PERSONAL_SECTIONS, excludedSections, joinedSections, newerPersonal, normalizeScope, reviveSections, takeSections } from './sync-scope.js';
+import { cleanPersonalField, samePersonal } from './personal-sync.js';
 
 export const SYNC_KEY = 'litenav.sync';
 
@@ -31,7 +33,9 @@ const summary = (document) => ({ links: document?.links?.length || 0, categories
 
 // channel is a fixed channel (tests); channelFor(provider) picks one by the
 // provider sync was turned on with ('chrome' or 'server').
-export function createSyncEngine({ store, channel, channelFor, area, withLock = globalThis.navigator?.locks ? webLock('litenav-sync') : memoryLock(), now = () => new Date() }) {
+// personal: the 外观 and 角色陪伴 record (createPersonalStore in personal-sync.js);
+// without it they are never synced from here, only passed on.
+export function createSyncEngine({ store, channel, channelFor, area, personal = null, withLock = globalThis.navigator?.locks ? webLock('litenav-sync') : memoryLock(), now = () => new Date() }) {
   const readMeta = async () => ({ enabled: false, base: null, deviceId: null, ...((await area.get(SYNC_KEY))[SYNC_KEY] || {}) });
   const writeMeta = async (meta) => { await area.set({ [SYNC_KEY]: meta }); return meta; };
   const newDeviceId = () => globalThis.crypto?.randomUUID?.() || 'device-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -43,12 +47,53 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
   const status = (meta) => ({
     enabled: Boolean(meta.enabled), provider: meta.provider || 'chrome', server: meta.server || null, state: meta.state || (meta.enabled ? 'idle' : 'off'),
     lastSyncedAt: meta.lastSyncedAt || null, lastError: meta.lastError || null, conflicts: meta.conflicts || 0,
-    bytes: meta.bytes || 0, deviceId: meta.deviceId, remote: meta.remote || null,
+    bytes: meta.bytes || 0, deviceId: meta.deviceId, remote: meta.remote || null, scope: normalizeScope(meta.scope),
   });
 
   // Whether the synced copy's configuration was ever edited (channels from
   // before the field say so through editedAt).
   const remoteConfigEdited = (remote) => remote ? (remote.configEditedAt !== undefined ? remote.configEditedAt : remote.editedAt) || null : null;
+
+  // 外观 and 角色陪伴: each section is one value, and the copy changed last
+  // wins. One this computer leaves out passes on as the channel has it.
+  // Returns the personal field to send; what came from elsewhere is applied here.
+  async function syncPersonal(scope, remote, fallback) {
+    // A channel emptied since the last run still gets back what it had.
+    const channelField = remote ? remote.document.personal : fallback;
+    const theirs = cleanPersonalField(channelField);
+    const field = {};
+    const mine = personal ? await personal.read() : {};
+    const taken = {};
+    // A server from before them would drop them: then they stay with each computer.
+    if (remote?.supportsPersonal === false) return field;
+    for (const section of PERSONAL_SECTIONS) {
+      if (!personal || !scope[section]) {
+        if (channelField?.[section]) field[section] = channelField[section];
+        continue;
+      }
+      // Too large to carry (not expected): kept here, not sent.
+      const own = mine[section] && new TextEncoder().encode(JSON.stringify(mine[section])).length <= PERSONAL_LIMIT ? mine[section] : null;
+      const kept = newerPersonal(own, theirs[section]);
+      if (!kept) continue;
+      field[section] = kept;
+      if (kept === theirs[section] && !samePersonal(mine[section]?.value, kept.value)) taken[section] = kept;
+    }
+    if (Object.keys(taken).length) {
+      await personal.update((record) => {
+        const next = { ...record };
+        const pending = new Set(record.pending || []);
+        // Changed here since it was read: that change goes out next time.
+        for (const [section, entry] of Object.entries(taken)) {
+          if (!samePersonal(record[section], mine[section])) continue;
+          next[section] = entry;
+          // For the pages to apply, now or when one next opens (personal-sync.js).
+          pending.add(section);
+        }
+        return { ...next, pending: [...pending], origin: 'sync' };
+      });
+    }
+    return field;
+  }
 
   // mode decides the first run after sync is turned on with data on both
   // sides: merge them, or let one replace the other. Later runs always merge.
@@ -56,6 +101,10 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
     const channel = await channelOf(meta.provider || 'chrome');
     // Until a first run succeeds, the choice made when turning sync on holds.
     let mode = meta.base ? 'merge' : meta.pendingMode || 'merge';
+    // Sections this computer leaves out, and those just turned back on.
+    const scope = normalizeScope(meta.scope);
+    const excluded = excludedSections(scope);
+    const joining = (meta.joining || []).filter((key) => DOCUMENT_SECTIONS.includes(key) && scope[key]);
     const remote = await channel.read();
     if (remote?.incomplete) return writeMeta({ ...meta, state: 'waiting' });
     const deviceId = meta.deviceId || newDeviceId();
@@ -63,8 +112,15 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
     let pushed = null;
     let conflicts = 0;
     let holding = false;
+    let channelCopy = null;
     const { record } = await store.transact(async (current) => {
-      const local = { document: syncDocumentOf(current), editedAt: current.editedAt || null };
+      const own = syncDocumentOf(current);
+      // What this computer brings to the merge: for sections it leaves out,
+      // whatever the channel has, as if it had changed nothing there. A
+      // channel emptied since the last run (Chrome sync data reset) gets back
+      // what it had of them, or the computers that sync them would take
+      // their absence for deletions.
+      const local = { document: takeSections(own, remote?.document || meta.base || null, excluded), editedAt: current.editedAt || null };
       // Edited by someone here: this copy holds data of its own.
       const ownData = Boolean(local.editedAt);
       // Nothing synced yet and nothing of its own: a browser shares nothing.
@@ -85,7 +141,16 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
       else {
         // A copy that never saw our last write is compared with the one before it.
         const trusted = includes(remote.seen, meta.seen);
-        const result = mergeDocuments(trusted ? meta.base : meta.fork || meta.base, local.document, remote.document,
+        let base = trusted ? meta.base : meta.fork || meta.base;
+        // A section turned back on: what the channel had while it was off was
+        // never this computer's, so what this one lacks of it was not deleted here.
+        let [mine, theirs] = [local.document, remote.document];
+        if (base && joining.length) {
+          base = takeSections(base, null, joining);
+          // Nor does it lose what either copy still has (reviveSections).
+          [mine, theirs] = [reviveSections(mine, theirs, joining), reviveSections(theirs, mine, joining)];
+        }
+        const result = mergeDocuments(base, mine, theirs,
           { preferLocal: later(local.editedAt, remote.editedAt), trusted, now: now() });
         merged = result.document;
         // Without a base (the first sync) differences are not edits made on both sides.
@@ -95,9 +160,11 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
         catch { merged = later(local.editedAt, remote.editedAt) ? local.document : remote.document; }
       }
       merged = expire(merged, now());
-      const config = syncDocumentOf(merged);
+      channelCopy = syncDocumentOf(merged);
+      // Stored here: the merge, with this computer's own copy of what it leaves out.
+      const config = takeSections(channelCopy, own, excluded);
       pushed = { editedAt: latest(local.editedAt, remote?.editedAt), configEditedAt: latest(local.editedAt, remoteEdited) };
-      if (sameDocument(config, syncDocumentOf(local.document))) return {};
+      if (sameDocument(config, own)) return {};
       // Replacing this copy wholesale is always backed up first.
       // The device that deleted a site already put it in 回收站, or emptied
       // that on purpose; only a copy from a build without one leaves it to us.
@@ -111,7 +178,10 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
     // trash goes out even when empty: a server keeps the 回收站 a save leaves out.
     // Companion preferences belong to each computer. The ones builds before that
     // shared stay on the channel as they are, for devices still on such a build.
-    const document = { ...syncDocumentOf(record), prefs: remote?.document.prefs ?? null };
+    // Sections left out go back as the channel had them.
+    const document = { ...takeSections(syncDocumentOf(record), channelCopy, excluded), prefs: remote?.document.prefs ?? null };
+    const personalField = await syncPersonal(scope, remote, meta.base?.personal);
+    if (Object.keys(personalField).length) document.personal = personalField;
     let bytes = meta.bytes || remote?.bytes || 0;
     let writer = remote ? { thisDevice: Boolean(remote.deviceId) && remote.deviceId === deviceId, writtenAt: remote.writtenAt || null } : null;
     // What the next run compares with: the copy now on the channel, and the one
@@ -128,7 +198,7 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
       ({ bytes } = await channel.write(document, { editedAt: pushed.editedAt, configEditedAt: pushed.configEditedAt, deviceId, writtenAt, seen }));
       writer = { thisDevice: true, writtenAt };
     }
-    return writeMeta({ ...meta, enabled: true, deviceId, base: document, fork, seen, count, pendingMode: null, state: 'idle', lastSyncedAt: now().toISOString(), lastError: null, conflicts, bytes, remote: writer });
+    return writeMeta({ ...meta, enabled: true, deviceId, base: document, fork, seen, count, pendingMode: null, joining: [], state: 'idle', lastSyncedAt: now().toISOString(), lastError: null, conflicts, bytes, remote: writer });
   }
 
   // A server refuses a write when its copy changed after the read (409):
@@ -168,7 +238,8 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
 
     // Sync stays on even if this first run fails (offline, quota): later runs retry it.
     enable(mode = 'merge', { provider = 'chrome', server = null } = {}) {
-      return guarded(async (meta) => runLocked(await writeMeta({ ...meta, enabled: true, provider, server, base: null, fork: null, seen: null, pendingMode: mode, state: 'idle', lastError: null })));
+      // A first run has no base: sections turned on meanwhile need no joining.
+      return guarded(async (meta) => runLocked(await writeMeta({ ...meta, enabled: true, provider, server, base: null, fork: null, seen: null, pendingMode: mode, joining: [], state: 'idle', lastError: null })));
     },
 
     // Turning sync off keeps both copies; the base is forgotten so turning it
@@ -179,6 +250,17 @@ export function createSyncEngine({ store, channel, channelFor, area, withLock = 
 
     run() {
       return guarded(async (meta) => meta.enabled ? runLocked(meta) : meta);
+    },
+
+    // Which sections this computer syncs. A section turned back on merges
+    // with the channel's copy, keeping what either side has.
+    setScope(next) {
+      return guarded(async (meta) => {
+        const scope = normalizeScope({ ...normalizeScope(meta.scope), ...next });
+        const joining = [...new Set([...(meta.joining || []), ...joinedSections(meta.scope, scope)])].filter((key) => scope[key]);
+        const updated = await writeMeta({ ...meta, scope, joining });
+        return updated.enabled ? runLocked(updated) : updated;
+      });
     },
   };
 }

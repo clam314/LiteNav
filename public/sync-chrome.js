@@ -7,6 +7,13 @@
 // current generation and its hash: another device that has received the meta
 // before all of its chunks waits for them instead of reading a mix.
 export const META_KEY = 'ln.meta';
+// 外观 and 角色陪伴 (sync-scope.js) travel in an item of their own, outside the
+// ln. keys: builds from before them rewrite the document without the field,
+// and would drop it on every write while newer ones put it back, without end.
+// Those builds neither read this item nor remove it.
+export const PERSONAL_SYNC_KEY = 'litenav.personal';
+// chrome.storage.sync.QUOTA_BYTES_PER_ITEM is 8192, key included.
+const PERSONAL_LIMIT_BYTES = 8000;
 const PREFIX = 'ln.';
 const CHUNK_CHARS = 7000;
 // chrome.storage.sync.QUOTA_BYTES is 102400; leave room for the meta and keys.
@@ -68,20 +75,31 @@ export function createChromeSyncChannel({ area }) {
       try { document = await decodeDocument(chunks, meta.hash); }
       catch { return { incomplete: true, meta }; }
       if (!document) return { incomplete: true, meta };
+      const personal = items[PERSONAL_SYNC_KEY];
+      if (personal && typeof personal === 'object' && !Array.isArray(personal)) document.personal = personal;
+      else delete document.personal;
       return { document, hash: meta.hash, editedAt: meta.editedAt || null, writtenAt: meta.writtenAt || null, deviceId: meta.deviceId || null, seen: meta.seen || null, bytes: meta.bytes || 0,
         // Copies written before the field: their editedAt says the same.
         configEditedAt: 'configEditedAt' in meta ? meta.configEditedAt : meta.editedAt || null };
     },
 
-    async write(document, { editedAt, configEditedAt = editedAt ?? null, deviceId, writtenAt = new Date().toISOString(), seen } = {}) {
+    async write(fullDocument, { editedAt, configEditedAt = editedAt ?? null, deviceId, writtenAt = new Date().toISOString(), seen } = {}) {
+      const { personal, ...document } = fullDocument;
+      const personalBytes = personal ? new TextEncoder().encode(PERSONAL_SYNC_KEY + JSON.stringify(personal)).length : 0;
+      // Never expected (each section is capped, PERSONAL_LIMIT), and never a reason to hold back the rest.
+      const sendPersonal = personal && personalBytes <= PERSONAL_LIMIT_BYTES;
       const encoded = await encodeDocument(document);
-      if (encoded.bytes > SYNC_LIMIT_BYTES) {
+      if (encoded.bytes + (sendPersonal ? personalBytes : 0) > SYNC_LIMIT_BYTES) {
         throw new SyncQuotaError('配置压缩后约 ' + Math.ceil(encoded.bytes / 1024) + ' KB，超过 Chrome 同步的容量（约 ' + Math.floor(SYNC_LIMIT_BYTES / 1024) + ' KB）');
       }
       const meta = { version: 1, generation: encoded.generation, chunks: encoded.chunks.length, hash: encoded.hash, bytes: encoded.bytes, editedAt, configEditedAt, writtenAt, deviceId, ...(seen ? { seen } : {}) };
       const items = { [META_KEY]: meta };
       encoded.chunks.forEach((chunk, index) => { items[PREFIX + encoded.generation + '.' + index] = chunk; });
-      const existing = Object.keys(await area.get(null));
+      const current = await area.get(null);
+      const existing = Object.keys(current);
+      // Rewritten only when it changed: each write counts against the quota.
+      // A copy without it leaves the item as it is (nobody syncs those sections then).
+      if (sendPersonal && JSON.stringify(current[PERSONAL_SYNC_KEY]) !== JSON.stringify(personal)) items[PERSONAL_SYNC_KEY] = personal;
       // Old chunks go first, then the new version in one write (one quota
       // operation): writing first could pass the 100 KB limit mid-way.
       const stale = existing.filter((key) => key.startsWith(PREFIX) && key !== META_KEY && !(key in items));

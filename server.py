@@ -243,6 +243,13 @@ def validate_state(value: object) -> dict:
         if not isinstance(prefs, dict) or len(json.dumps(prefs, ensure_ascii=False, separators=(",", ":"))) > 65536:
             raise APIError("角色偏好格式不正确")
         cleaned["prefs"] = prefs
+    # 外观 and 角色陪伴 for the extensions' 云同步 sections that include them
+    # (sync-scope.js): kept as they are, for the extensions to read back.
+    personal = value.get("personal")
+    if personal is not None:
+        if not isinstance(personal, dict) or len(json.dumps(personal, ensure_ascii=False, separators=(",", ":"))) > 65536:
+            raise APIError("外观与角色设置格式不正确")
+        cleaned["personal"] = personal
     trash = value.get("trash")
     if trash is not None:
         entries = clean_trash(trash, {link["id"] for link in cleaned_links})
@@ -491,6 +498,8 @@ class Store:
         state["readLater"] = prune_read_later(state.get("readLater") or [], state["settings"])
         # Always there, so sync can tell this server from one without deletion marks.
         state["deleted"] = prune_marks(state.get("deleted"))
+        # Likewise from one that would drop 外观 and 角色陪伴 (sync-scope.js).
+        state["personal"] = state.get("personal") or {}
         return state
 
     def save(self, value: dict, backup: bool = True) -> dict:
@@ -511,6 +520,8 @@ class Store:
             # backup) leave the synced ones as they are.
             if "prefs" not in value and "prefs" in previous:
                 cleaned["prefs"] = previous["prefs"]
+            if "personal" not in value and "personal" in previous:
+                cleaned["personal"] = previous["personal"]
             with_trash(previous, cleaned, keep_previous="trash" not in value, record_removed=value.get("trashRemoved") is not False)
             # Pages that do not know 稍后读 (an older page, a restored backup) keep it.
             if "readLater" not in value:

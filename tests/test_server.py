@@ -328,7 +328,7 @@ class DefaultSeedCase(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             store = server.Store(directory)
             shipped = server.validate_state(json.loads((server.ROOT / "seed.json").read_text("utf-8")))
-            self.assertEqual(store.state(), {"revision": 1, **shipped, "deleted": server.prune_marks(None)})
+            self.assertEqual(store.state(), {"revision": 1, **shipped, "deleted": server.prune_marks(None), "personal": {}})
             self.assertTrue(shipped["links"])
             self.assertEqual(store.health(), {"services": {}})
             for item in shipped["links"]:
@@ -705,6 +705,24 @@ class HTTPCase(DataFixture):
         # Sent as null on purpose, they go.
         latest = self.store.state()
         self.assertNotIn("prefs", self.store.save({**latest, "prefs": None}))
+
+    def test_saves_without_personal_keep_the_synced_ones(self):
+        """外观 and 角色陪伴 that extensions sync through this server (sync-scope.js)."""
+        state = self.store.state()
+        personal = {"appearance": {"value": {"theme": "light"}, "editedAt": "2026-12-01T00:00:00.000Z"}}
+        self.store.save({**state, "personal": personal})
+        page = self.store.state()
+        self.assertEqual(page["personal"], personal)
+        del page["personal"]
+        self.assertEqual(self.store.save(page)["personal"], personal)
+        backup_id = self.store.backup_now()
+        self.assertEqual(self.store.restore_backup(backup_id)["personal"], personal)
+        latest = self.store.state()
+        self.store.save({**latest, "personal": None})
+        # Always answered, empty included, so the extension can tell this server from an older one.
+        self.assertEqual(self.store.state()["personal"], {})
+        with self.assertRaises(Exception):
+            self.store.save({**self.store.state(), "personal": ["not", "an", "object"]})
 
 
 

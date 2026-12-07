@@ -49,9 +49,12 @@ export function createServerSyncChannel({ url, password = '', fetchImpl = global
   const shape = (state) => ({
     // A server without 稍后读 (older than it) leaves readLater out: the merge then keeps this device's.
     document: { categories: state.categories, links: state.links, settings: state.settings, trash: state.trash || [], prefs: state.prefs ?? null,
+      ...(state.personal && Object.keys(state.personal).length ? { personal: state.personal } : {}),
       ...(Array.isArray(state.readLater) ? { readLater: state.readLater } : {}),
       // Nor does one without deletion marks have any to say.
       ...(state.deleted ? { deleted: state.deleted } : {}) },
+    // A server from before 外观 and 角色陪伴 sync would drop them: none are sent to it.
+    supportsPersonal: 'personal' in state,
     // A server's copy counts as edited once anything saved it.
     editedAt: state.updatedAt || null, configEditedAt: state.updatedAt || null, writtenAt: state.updatedAt || null, deviceId: null, bytes: 0,
   });

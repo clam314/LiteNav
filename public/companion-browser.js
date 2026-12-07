@@ -2,6 +2,7 @@
 // may block or lack: storage, media queries, WebGL.
 import { PREFERENCES_KEY, LEGACY_KEY, SCENE_PROGRESS_KEY, REACTION_PROGRESS_KEY, normalizePreferences, normalizeSceneProgress,
   normalizeReactionProgress } from './companion-model.js';
+import { markPersonalEdit } from './personal-sync.js';
 
 const disposedPlayers = new WeakSet();
 
@@ -29,7 +30,11 @@ export function writePreferences(preferences) {
       same = Boolean(saved) && typeof saved === 'object' && !Array.isArray(saved) &&
         JSON.stringify(normalizePreferences(saved)) === JSON.stringify(normalizePreferences(preferences));
     } catch { /* Unreadable: write ours. */ }
-    if (!same) localStorage.setItem(PREFERENCES_KEY, value);
+    if (!same) {
+      localStorage.setItem(PREFERENCES_KEY, value);
+      // For 云同步 of 角色陪伴: marked as changed here, with its time.
+      markPersonalEdit('companion');
+    }
   }
   catch { /* The controls still work when browser storage is blocked. */ }
 }

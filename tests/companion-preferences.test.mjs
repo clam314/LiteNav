@@ -23,7 +23,8 @@ test('preferences saved by an older page keep the fields it does not know, and e
   let writes = 0;
   globalThis.localStorage = {
     getItem: key => store.has(key) ? store.get(key) : null,
-    setItem: (key, value) => { writes += 1; store.set(key, String(value)); },
+    // Only the preferences count: a change also leaves a marker for 云同步 (markPersonalEdit).
+    setItem: (key, value) => { if (key === PREFERENCES_KEY) writes += 1; store.set(key, String(value)); },
   };
   t.after(() => { delete globalThis.localStorage; });
   const mine = normalizePreferences({ ...fixed, voice: true, voiceVolume: 0.3 });

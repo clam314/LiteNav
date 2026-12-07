@@ -1,7 +1,8 @@
 // Wires the extension's store, sync, monitoring and link check to the
 // chrome.* APIs, for extension pages (createPageBackend) and the background
 // worker (createWorkerParts).
-import { createLocalStore } from './local-store.js';
+import { createLocalStore, webLock } from './local-store.js';
+import { createPersonalStore, startPersonalBridge } from './personal-sync.js';
 import { createChromeSyncChannel } from './sync-chrome.js';
 import { createServerSyncChannel, SERVER_KEY } from './sync-server.js';
 import { createSyncEngine } from './sync-engine.js';
@@ -29,10 +30,11 @@ function createParts() {
     if (!server?.url) throw new Error('还没有设置同步服务器');
     return createServerSyncChannel(server);
   };
-  const sync = createSyncEngine({ store, channelFor, area });
+  const personal = createPersonalStore({ area, withLock: webLock('litenav-personal') });
+  const sync = createSyncEngine({ store, channelFor, area, personal });
   const monitor = createMonitor({ store, area });
   const update = createUpdateChecker({ area, currentVersion: chrome.runtime.getManifest().version });
-  return { area, store, sync, monitor, update };
+  return { area, store, sync, monitor, update, personal };
 }
 
 // The worker runs link checks, so leaving the page does not stop them.
@@ -48,7 +50,9 @@ async function startLinkCheck(ids) {
 }
 
 export async function createPageBackend() {
-  const { area, store, sync, monitor, update } = createParts();
+  const { area, store, sync, monitor, update, personal } = createParts();
+  // 外观 and 角色陪伴 live in this page's localStorage: mirror them for sync.
+  await startPersonalBridge({ store: personal }).catch(() => {});
   const knownSites = await json('/known-sites.json');
   const linkChecker = createLinkChecker({ store, area });
   return createLocalBackend({

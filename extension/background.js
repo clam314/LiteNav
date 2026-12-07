@@ -12,7 +12,8 @@ import { createWorkerParts, hostAccess } from './extension-runtime.js';
 import { addReadLater, pruneReadLater } from './read-later.js';
 import { fetchPage, parsePage } from './site-page.js';
 import { STATE_KEY } from './local-store.js';
-import { META_KEY } from './sync-chrome.js';
+import { META_KEY, PERSONAL_SYNC_KEY } from './sync-chrome.js';
+import { PERSONAL_KEY } from './personal-sync.js';
 import { HEALTH_KEY } from './monitor.js';
 import { watchNetErrors } from './net-errors.js';
 import { UPDATE_KEY } from './extension-update.js';
@@ -62,9 +63,12 @@ async function updateBadge() {
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'sync' && changes[META_KEY]) scheduleSync(800);
+  // 外观 and 角色陪伴 arrive as an item of their own, possibly after the rest.
+  if (area === 'sync' && (changes[META_KEY] || changes[PERSONAL_SYNC_KEY])) scheduleSync(800);
   if (area !== 'local') return;
   if (changes[STATE_KEY]?.newValue?.origin === 'local') scheduleSync(3000);
+  // 外观 or 角色陪伴 changed on a page (synced only where those sections are on).
+  if (changes[PERSONAL_KEY]?.newValue?.origin === 'local') scheduleSync(3000);
   if (changes[STATE_KEY]) scheduleMonitor().then(updateBadge).catch(() => {});
   if (changes[HEALTH_KEY] || changes[UPDATE_KEY]) updateBadge().catch(() => {});
 });

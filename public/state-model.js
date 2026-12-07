@@ -207,6 +207,12 @@ export function validateState(value) {
     if (!isObject(prefs) || JSON.stringify(prefs).length > 65536) throw new StateError('角色偏好格式不正确');
     cleaned.prefs = prefs;
   }
+  // 外观 and 角色陪伴, for the 云同步 sections that include them (sync-scope.js).
+  const personal = value.personal;
+  if (personal !== null && personal !== undefined) {
+    if (!isObject(personal) || JSON.stringify(personal).length > 65536) throw new StateError('外观与角色设置格式不正确');
+    cleaned.personal = personal;
+  }
   if (value.trash !== null && value.trash !== undefined) {
     const entries = cleanTrash(value.trash, new Set(cleanedLinks.map((link) => link.id)));
     if (entries.length) cleaned.trash = entries;

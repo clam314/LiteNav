@@ -36,6 +36,12 @@
       choice = next;
       try { localStorage.setItem(KEY, next); } catch { /* Applied for this visit only. */ }
       apply();
+      // For 云同步 of 外观: marked as changed here, with its time (markPersonalEdit in personal-sync.js).
+      try {
+        const edits = JSON.parse(localStorage.getItem('litenav.personalEdits')) || {};
+        localStorage.setItem('litenav.personalEdits', JSON.stringify({ ...edits, appearance: new Date().toISOString() }));
+      } catch { /* Not synced then. */ }
+      window.dispatchEvent(new CustomEvent('litenav-personal', { detail: { section: 'appearance' } }));
     },
   };
 })();

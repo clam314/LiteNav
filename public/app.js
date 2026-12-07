@@ -5,6 +5,8 @@ import { searchLinks, googleSearchUrl } from './search.js';
 import { parseBookmarks, bookmarksFromTree } from './bookmarks.js';
 import { api, capabilities, backendMode, onBackendChange, hasPermission, requestPermission, dropPermission, browserSearch, browserBookmarks, reloadExtension } from './backend.js';
 import { serverOrigin } from './sync-server.js';
+import { SCOPE_SECTIONS } from './sync-scope.js';
+import { markPersonalEdit } from './personal-sync.js';
 import { createUsageStore, recentIds, byUse, USAGE_KEY } from './usage.js';
 import { addReadLater, pruneReadLater, readLaterLeft } from './read-later.js';
 
@@ -118,10 +120,17 @@ function setCompanionButton(shown) {
   try { localStorage.setItem(COMPANION_BUTTON_KEY, companionButton); } catch { /* Lasts while the page is open. */ }
 }
 window.addEventListener('storage', (event) => {
+  // 外观 changed in another tab or by 云同步: the choice shown in 设置 follows.
+  if (event.key === 'litenav.theme' && view === 'settings') { render(); return; }
   if (event.key !== COMPANION_BUTTON_KEY) return;
   companionButton = event.newValue;
   applyDisplaySettings();
+  if (view === 'settings') render();
 });
+
+// Whether this computer syncs a 云同步 section (sync-scope.js), for the hints.
+const syncsSection = (key) => Boolean(capabilities.sync && syncStatus?.enabled && syncStatus.scope?.[key]);
+const sharedHint = (key) => syncsSection(key) ? '已开启云同步，各台同步“' + SCOPE_SECTIONS.find((item) => item.key === key).title + '”的电脑一起改。' : '只影响这台电脑。';
 
 const THEME_CHOICES = [['dark', '深色'], ['light', '浅色'], ['system', '跟随系统']];
 
@@ -389,7 +398,9 @@ function serviceMarkup(link) {
     (link.container ? '<div class="service-meta container-meta" title="' + esc((link.server ? link.server + ' / ' : '') + link.container) + '"><span>容器</span><span>' + esc((link.server ? link.server + ' / ' : '') + link.container) + '</span></div>' : '') +
     '</div>' +
     '<div class="service-actions"><button class="btn btn-ghost" data-action="edit-link" data-id="' + esc(link.id) + '">' + icon('settings', 15) + '配置</button>' +
-    (link.monitorEnabled ? '<button class="btn btn-secondary" data-action="check-service" data-id="' + esc(link.id) + '">' + icon('refresh', 15) + '检测</button>' : '<button class="btn btn-secondary" data-action="enable-monitor" data-id="' + esc(link.id) + '">' + icon('play', 14) + '启用监控</button>') +
+    (link.monitorEnabled ? '<button class="btn btn-secondary" data-action="check-service" data-id="' + esc(link.id) + '">' + icon('refresh', 15) + '检测</button>' +
+      '<button class="icon-button" data-action="toggle-monitor" data-id="' + esc(link.id) + '" aria-label="暂停监控 ' + esc(link.name) + '" title="暂停监控">' + icon('pause', 15) + '</button>'
+      : '<button class="btn btn-secondary" data-action="enable-monitor" data-id="' + esc(link.id) + '">' + icon('play', 14) + '启用监控</button>') +
     '<button class="icon-button danger" data-action="delete-link" data-id="' + esc(link.id) + '" aria-label="删除服务 ' + esc(link.name) + '" title="删除服务">' + icon('trash', 15) + '</button></div></article>';
 }
 
@@ -397,7 +408,11 @@ function servicesMarkup() {
   const services = ordered(config.links.filter((link) => link.kind === 'service'));
   const monitored = services.filter((link) => link.monitorEnabled).length;
   return '<div class="page-intro"><p>' + (monitored ? '后台每 ' + config.settings.checkInterval + ' 秒检测一次；连续 ' + config.settings.failureThreshold + ' 次异常后提醒。' : '先将示例地址改为你的服务地址，再开启掉线检测。') + '</p></div>' +
-    '<div class="service-toolbar"><span class="section-hint">' + (editMode ? '拖动卡片调整服务顺序' : services.length + ' 个服务 · ' + monitored + ' 个已开启监控') + '</span><button class="btn btn-secondary" data-action="check-all" ' + (!monitored ? 'disabled' : '') + '>' + icon('refresh', 16) + '立即检测</button></div>' +
+    '<div class="service-toolbar"><span class="section-hint">' + (editMode ? '拖动卡片调整服务顺序' : services.length + ' 个服务 · ' + monitored + ' 个已开启监控') + '</span><div>' +
+    // All at once, rather than opening each service's 配置.
+    (monitored < services.length ? '<button class="btn btn-ghost" data-action="monitor-all" data-enabled="true">' + icon('play', 14) + '全部开启监控</button>' : '') +
+    (monitored ? '<button class="btn btn-ghost" data-action="monitor-all" data-enabled="false">' + icon('pause', 15) + '全部暂停监控</button>' : '') +
+    '<button class="btn btn-secondary" data-action="check-all" ' + (!monitored ? 'disabled' : '') + '>' + icon('refresh', 16) + '立即检测</button></div></div>' +
     '<div class="service-grid">' + (services.map(serviceMarkup).join('') || '<div class="empty-state">' + icon('server', 30) + '<h2>添加你的第一个服务</h2><p>NAS、影音库或智能家居，都可以放在这里。</p><button class="btn btn-primary" data-action="add-service">添加服务</button></div>') + '</div>';
 }
 
@@ -406,10 +421,10 @@ function displaySettingsMarkup() {
     '<input class="switch-input" type="checkbox" role="switch" data-setting="' + name + '"' + ((name === 'showCompanionButton' ? showsCompanionButton() : config.settings[name] ?? fallback) ? ' checked' : '') + '></label>';
   const theme = globalThis.litenavTheme?.choice || 'dark';
   return '<section class="settings-section"><div class="section-heading">' + icon('grid', 22) + '<h2>显示</h2></div><div class="settings-card setting-switches">' +
-    '<div class="setting-switch setting-choice"><span class="setting-switch-copy"><span class="setting-switch-title" id="theme-label">外观</span><span class="field-hint">跟随系统时，会随电脑的浅色、深色模式自动切换。只影响这台电脑。</span></span>' +
+    '<div class="setting-switch setting-choice"><span class="setting-switch-copy"><span class="setting-switch-title" id="theme-label">外观</span><span class="field-hint">跟随系统时，会随电脑的浅色、深色模式自动切换。' + sharedHint('appearance') + '</span></span>' +
     '<div class="seg theme-seg" role="radiogroup" aria-labelledby="theme-label">' + THEME_CHOICES.map(([key, label]) => '<button type="button" class="seg-btn' + (key === theme ? ' is-active' : '') + '" role="radio" aria-checked="' + (key === theme) + '" data-action="set-theme" data-theme-choice="' + key + '">' + label + '</button>').join('') + '</div></div>' +
     row('openInNewTab', '在新标签页打开网站', '关闭后，网址和服务在当前页面打开。') +
-    row('showCompanionButton', '显示角色按钮', '关闭后右下角的角色设置按钮不再显示，角色本身按原有设置继续显示；需要调整角色时重新打开这里。只影响这台电脑。') +
+    row('showCompanionButton', '显示角色按钮', '关闭后右下角的角色设置按钮不再显示，角色本身按原有设置继续显示；需要调整角色时重新打开这里。' + sharedHint('companion')) +
     row('showRecent', '显示最近使用', '首页列出最近打开过的网址（不含常用）。打开记录只保存在这台电脑的浏览器里。') +
     row('sortFavoritesByUse', '常用按使用频率排序', '最近一段时间打开得越多越靠前（两周前的打开只算一半）；点“整理”时仍可拖动调整手动顺序。', false) +
     '</div></section>';
@@ -1207,9 +1222,9 @@ async function handleAction(button) {
       break;
     }
     case 'sync-disable': {
-      if (!await confirmDialog('关闭云同步', '关闭后，本机的修改不再同步到其他设备，其他设备的修改也不会再同步过来。本机和云端的数据都会保留。', '关闭同步')) break;
+      if (!await confirmDialog('关闭云同步', '关闭后，本机的修改不再上传，云端（其他电脑）的修改也不会再改动本机。本机和云端的数据都原样保留，其他电脑之间照常同步。以后重新开启时，如果两边不同，可以选择合并，或只用其中一份。', '关闭同步')) break;
       syncStatus = (await api('/api/sync', { method: 'POST', body: JSON.stringify({ action: 'disable' }) })).status;
-      updateSyncCard();
+      await refreshSync();
       toast('已关闭云同步');
       break;
     }
@@ -1257,6 +1272,19 @@ async function handleAction(button) {
     case 'import': document.querySelector('#import-file').click(); break;
     case 'import-bookmarks': document.querySelector('#bookmark-file').click(); break;
     case 'reload': location.reload(); break;
+    case 'monitor-all': {
+      const enabled = button.dataset.enabled === 'true';
+      const ids = new Set(config.links.filter((link) => link.kind === 'service' && link.monitorEnabled !== enabled).map((link) => link.id));
+      if (!ids.size) break;
+      // Asked before any await: Chrome shows the prompt only in answer to a click.
+      if (enabled) requestPermission('network').then(() => refreshNetwork());
+      const setAll = (value) => mutate((state) => { for (const link of state.links) if (ids.has(link.id)) link.monitorEnabled = value; });
+      await setAll(enabled);
+      toast((enabled ? '已开启 ' : '已暂停 ') + ids.size + ' 个服务的监控', { label: '撤销', run: async () => { await setAll(!enabled); await refreshHealth(); } });
+      if (enabled) await checkServices(undefined, false);
+      else await refreshHealth();
+      break;
+    }
     case 'toggle-monitor': {
       const link = config.links.find((item) => item.id === button.dataset.id);
       if (!link) return;
@@ -1323,6 +1351,28 @@ document.addEventListener('submit', async (event) => {
   } catch (error) { toast(error.message); }
 });
 
+// 同步内容: saved at once; a section turned on merges with the cloud's copy right away.
+document.addEventListener('change', async (event) => {
+  const input = event.target.closest?.('[data-sync-scope]');
+  if (!input) return;
+  const key = input.dataset.syncScope;
+  const title = SCOPE_SECTIONS.find((item) => item.key === key)?.title || key;
+  const value = input.checked;
+  document.querySelectorAll('[data-sync-scope]').forEach((item) => { item.disabled = true; });
+  try {
+    syncStatus = (await api('/api/sync', { method: 'POST', body: JSON.stringify({ action: 'scope', scope: { [key]: value } }) })).status;
+    if (syncStatus.state === 'error') toast('同步失败：' + syncStatus.lastError);
+    else if (!syncStatus.enabled) toast(value ? '开启云同步后会同步「' + title + '」' : '开启云同步后不会同步「' + title + '」');
+    else toast(value ? '已开始同步「' + title + '」，并和云端合并' : '「' + title + '」不再同步，这台电脑保留自己的一份');
+  } catch (error) {
+    input.checked = !value;
+    toast(error.message);
+  }
+  // 外观 and the companion button's hints say whether they are shared.
+  if (view === 'settings') render();
+  else updateSyncCard();
+});
+
 // The display switches save at once and leave the page as it is, so focus stays on them.
 document.addEventListener('change', async (event) => {
   const input = event.target.closest?.('[data-setting]');
@@ -1339,6 +1389,8 @@ document.addEventListener('change', async (event) => {
   if (name === 'showCompanionButton') {
     setCompanionButton(value);
     applyDisplaySettings();
+    // Synced with 角色陪伴 where this computer syncs it.
+    markPersonalEdit('companion');
     toast(notes[name]);
     return;
   }
@@ -1804,11 +1856,13 @@ function syncSectionMarkup() {
 const serverLabel = (url) => { try { return new URL(url).host; } catch { return url || ''; } };
 
 function syncCardMarkup() {
-  const intro = '<p class="settings-description">在多台电脑之间同步网址、分类、服务和设置。每台设备都可以离线修改，联网后自动合并。外观和角色陪伴的设置各台电脑分开，不会同步。</p>';
+  const intro = '<p class="settings-description">在多台电脑之间同步网址和分类，以及下方勾选的内容。每台设备都可以离线修改，联网后自动合并。</p>';
   if (!syncStatus) return '<div class="sync-head">' + intro + '</div><p class="field-hint">正在读取同步状态…</p>';
   if (!syncStatus.enabled) {
     return '<div class="sync-head">' + intro + '<div class="settings-actions"><button class="btn btn-secondary" data-action="sync-server">' + icon('server', 16) + '连接自建服务器</button><button class="btn btn-primary" data-action="sync-enable">' + icon('cloud', 16) + '用 Chrome 账号同步</button></div></div>' +
-      '<p class="field-hint">Chrome 账号同步需要在 Chrome 中登录 Google 账号并开启同步（包括“扩展程序”）。自建服务器即 Docker 运行的轻航，插件和网页版共用同一份数据。服务的在线状态和工具箱里的内容不会同步。</p>';
+      '<p class="field-hint">Chrome 账号同步需要在 Chrome 中登录 Google 账号并开启同步（包括“扩展程序”）。自建服务器即 Docker 运行的轻航，插件和网页版共用同一份数据。服务的在线状态和工具箱里的内容不会同步。</p>' +
+      (syncRemote ? '<p class="field-hint">云端已有数据（' + syncRemote.links + ' 个入口、' + syncRemote.categories + ' 个分类' + (syncRemote.editedAt ? '，最后修改于 ' + esc(shortTime(syncRemote.editedAt)) : '') + '），可能来自其他电脑，或本机关闭同步前上传的。关闭同步期间它不会改动本机，本机的修改也不会上传；重新开启时可以选择合并两边，或只用其中一份。</p>' : '') +
+      syncScopeMarkup();
   }
   const viaServer = syncStatus.provider === 'server';
   const facts = [];
@@ -1825,7 +1879,17 @@ function syncCardMarkup() {
     (syncStatus.state === 'empty' ? '<p class="field-hint">' + (viaServer ? '服务器上还没有数据。' : '云端还没有数据。') + '本机还没有改动过网址和设置，所以先不上传，以免初始网址盖过其他设备的数据；另一台电脑的数据一到就会自动载入，本机做了修改后也会上传。</p>' : '') +
     (!viaServer && (syncStatus.state === 'empty' || writer?.thisDevice) ? '<p class="field-hint">看不到另一台电脑的数据时，请确认两台电脑的 Chrome 登录了同一个 Google 账号，并在 Chrome 的同步设置里开启了“扩展程序”。Chrome 同步通常要几十秒到几分钟，之后点“立即同步”。</p>' : '') +
     (syncStatus.conflicts ? '<p class="field-hint">上次同步时有 ' + syncStatus.conflicts + ' 处内容在两台设备上都改过，已采用较新的修改；需要时可以在下方自动备份里恢复。</p>' : '') +
-    '<p class="field-hint">' + (viaServer ? '本机的修改几秒后同步到服务器；服务器上的修改在打开轻航时和每 5 分钟同步过来。' : '本机的修改几秒后自动同步，其他设备的修改会自动同步过来。') + '</p>';
+    '<p class="field-hint">' + (viaServer ? '本机的修改几秒后同步到服务器；服务器上的修改在打开轻航时和每 5 分钟同步过来。' : '本机的修改几秒后自动同步，其他设备的修改会自动同步过来。') + '</p>' +
+    syncScopeMarkup();
+}
+
+// What this computer syncs besides 网址与分类 (sync-scope.js); each computer chooses its own.
+function syncScopeMarkup() {
+  const scope = syncStatus?.scope || {};
+  const row = (attributes, title, hint) => '<label class="checkbox-row sync-choice"><input type="checkbox" ' + attributes + '><span><strong>' + title + '</strong><span class="field-hint">' + hint + '</span></span></label>';
+  return '<div class="sync-scope"><h3>同步内容</h3><p class="field-hint">只对这台电脑生效。没勾选的内容这台电脑既不上传也不接收，保留自己的一份；云端的那份原样留给其他电脑。之后再勾选时，服务和稍后读与云端合并：任何一边还有的都会保留（没勾选期间在一边删掉、另一边还在的也会回来），之后的删除照常同步；设置按平时的规则合并；外观和角色陪伴采用最近一次修改的那台电脑的设置。</p>' +
+    '<div class="sync-scope-list">' + row('checked disabled', '网址与分类', '包括杂物库和回收站，始终同步') +
+    SCOPE_SECTIONS.map((section) => row('data-sync-scope="' + section.key + '"' + (scope[section.key] ? ' checked' : ''), section.title, section.hint)).join('') + '</div></div>';
 }
 
 function updateSyncCard() {
@@ -1833,8 +1897,17 @@ function updateSyncCard() {
   if (card) card.innerHTML = syncCardMarkup();
 }
 
+// What is on Chrome sync while sync is off here: another computer's data, or ours from before.
+let syncRemote = null;
 async function refreshSync() {
   try { syncStatus = (await api('/api/sync')).status; } catch { /* Keep what is shown. */ }
+  syncRemote = null;
+  if (syncStatus && !syncStatus.enabled) {
+    try {
+      const info = await api('/api/sync', { method: 'POST', body: JSON.stringify({ action: 'inspect', provider: 'chrome' }) });
+      if (info.remote && !info.remote.incomplete) syncRemote = info.remote;
+    } catch { /* Not signed in, or sync is off in Chrome: nothing to say. */ }
+  }
   updateSyncCard();
 }
 
