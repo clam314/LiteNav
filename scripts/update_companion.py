@@ -7,8 +7,10 @@ know yet (服装 NN, Char NNNN, or English only): those come in Simplified
 Chinese from the character data bruhnn/BD2ModManager keeps for each costume
 (a new one is usually there within a day of its release). The update lists
 the costumes neither source names. Jelosus2/BD2-L2D-Viewer (MIT) adds
-the full skill performances it choreographs and each costume's 有缘之客
-scene; its TypeScript files are parsed as literal data, never run.
+the skill performances it choreographed, read at its last commit that has
+them (it no longer publishes them); its TypeScript file is parsed as literal
+data, never run. Each costume's 有缘之客 scene comes from BD2ModManager's
+dating_id.
 
 NIKKE: Nikke-db/Nikke-db.github.io is read at its latest commit. The l2d file
 tree decides which outfits exist, each skeleton header gives the Spine runtime
@@ -152,6 +154,11 @@ def request(url: str, headers: dict | None = None, attempts: int = 3) -> bytes:
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as response:
                 return response.read()
+        except urllib.error.HTTPError as error:
+            # A missing file stays missing; only server trouble is worth a retry.
+            if error.code < 500 and error.code != 429 or attempt == attempts - 1:
+                raise
+            time.sleep(2 * (attempt + 1))
         except (urllib.error.URLError, TimeoutError, ConnectionError):
             if attempt == attempts - 1:
                 raise
@@ -370,8 +377,12 @@ def parse_js_literal(text: str, position: int = 0):
 
 BD2_PERFORMANCES = ROOT / "public/companion/bd2-performances.json"
 BD2_VIEWER_REPO = "Jelosus2/BD2-L2D-Viewer"
+# On 2026-12-04 (edde593) the viewer replaced its hand-assembled skill
+# compositions with the game's own cutscenes and stopped publishing them, so
+# the compositions are read at the last commit that has them and no longer
+# change. New costumes play their skeleton's own loops (playableAnimations).
+BD2_VIEWER_LEGACY = "6dba5e6c4953261bd49414033758c69f356aa7b0"
 BD2_VIEWER_MAPPINGS = "https://raw.githubusercontent.com/" + BD2_VIEWER_REPO + "/{commit}/src/utils/cutscene_mappings.ts"
-BD2_VIEWER_CHARACTERS = "https://raw.githubusercontent.com/" + BD2_VIEWER_REPO + "/{commit}/src/utils/character_list.ts"
 BD2_ASSET_RAW = "https://raw.githubusercontent.com/myssal/Brown-Dust-2-Asset/{commit}/"
 SPEC_KEYS = {"name", "offset", "source", "skin", "hold", "playDuration", "layerOrder", "loop"}
 
@@ -426,47 +437,70 @@ def build_bd2_performances(mappings: dict) -> tuple[dict, set[str]]:
     return costumes, sources
 
 
-def build_bd2_dating(characters: dict) -> dict:
-    """Costume id -> its 有缘之客 scene, from BD2-L2D-Viewer's character list.
+def build_bd2_dating(data) -> dict:
+    """Costume id -> its 有缘之客 scene, from the dating_id that BD2ModManager's
+    characters.json keeps for each costume (dating_id 7 -> illust_dating7).
 
     The asset repository keeps scene illust_datingN at
-    spine/illust/illust_dating/illust_datingN/illust_datingN.
+    spine/illust/illust_dating/illust_datingN/illust_datingN. Every scene
+    plays its reactions on a second track (the viewer's datingUsesTracks was
+    true for all of them).
     """
+    entries = data.get("characters") if isinstance(data, dict) else None
+    if not isinstance(entries, list) or not entries:
+        raise ValueError(f"no characters in {BD2_NAMES_REPO}")
     scenes = {}
-    for key, character in characters.items():
-        name = character.get("dating") if isinstance(character, dict) else None
-        if not name:
+    for entry in entries:
+        number = entry.get("dating_id") if isinstance(entry, dict) else None
+        if number is None or number == "":
             continue
-        if not re.fullmatch(r"\d{6}", key) or not re.fullmatch(r"illust_dating\w+", name):
-            raise ValueError(f"unexpected dating scene {key!r}: {name!r}")
-        scenes["char" + key] = {"skeleton": f"spine/illust/illust_dating/{name}/{name}",
-                                "tracks": character.get("datingUsesTracks") is True}
-    return scenes
+        costume = str(entry.get("costume_id", ""))
+        if not re.fullmatch(r"\d{6}", costume) or not re.fullmatch(r"[1-9]\d{0,2}", str(number)):
+            raise ValueError(f"unexpected dating scene {costume!r}: {number!r}")
+        name = f"illust_dating{number}"
+        scenes["char" + costume] = {"skeleton": f"spine/illust/illust_dating/{name}/{name}", "tracks": True}
+    return dict(sorted(scenes.items()))
+
+
+def asset_exists(commit: str, path: str) -> bool:
+    try:
+        request(BD2_ASSET_RAW.format(commit=commit) + path, {"Range": "bytes=0-15"})
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return False
+        raise
+    return True
 
 
 def update_bd2_performances() -> tuple[Path, str]:
-    commit = get_json(f"https://api.github.com/repos/{BD2_VIEWER_REPO}/commits/main")["sha"]
-    text = request(BD2_VIEWER_MAPPINGS.format(commit=commit)).decode("utf-8")
+    text = request(BD2_VIEWER_MAPPINGS.format(commit=BD2_VIEWER_LEGACY)).decode("utf-8")
     start = re.search(r"const\s+cutsceneComposites\b[^=]*=\s*", text)
     if not start:
         raise ValueError("cutscene_mappings.ts has no cutsceneComposites object")
     mappings, _ = parse_js_literal(text, start.end())
     costumes, sources = build_bd2_performances(mappings)
-    characters_text = request(BD2_VIEWER_CHARACTERS.format(commit=commit)).decode("utf-8")
-    characters_start = re.search(r"export\s+default\s*", characters_text)
-    if not characters_start:
-        raise ValueError("character_list.ts has no default export")
-    dating = build_bd2_dating(parse_js_literal(characters_text, characters_start.end())[0])
-    sources |= {scene["skeleton"] for scene in dating.values()}
-    # Every external skeleton and scene must exist at the asset commit the roster pins.
+    names_commit = get_json(f"https://api.github.com/repos/{BD2_NAMES_REPO}/commits/main")["sha"]
+    dating = build_bd2_dating(get_json(BD2_NAMES.format(commit=names_commit)))
+    # Every external skeleton must exist at the asset commit the roster pins.
+    # A scene that is not there as one skeleton is left out: one newer than
+    # that commit, or one the game splits into parts (illust_dating22_1 and
+    # _2, from 2026-10), which the page cannot play yet.
     asset_commit = json.loads(BD2_CATALOG.read_text(encoding="utf-8"))["commit"]
     for source in sorted(sources):
         request(BD2_ASSET_RAW.format(commit=asset_commit) + source + ".skel", {"Range": "bytes=0-15"})
+    waiting = [costume for costume, scene in dating.items() if not asset_exists(asset_commit, scene["skeleton"] + ".skel")]
+    for costume in waiting:
+        del dating[costume]
+    if waiting:
+        print(f"bd2: {len(waiting)} 有缘之客 scenes have no single skeleton at asset commit {asset_commit} "
+              "(not there yet, or split into parts): " + ", ".join(waiting))
     previous = json.loads(BD2_PERFORMANCES.read_text(encoding="utf-8")) if BD2_PERFORMANCES.exists() else {}
-    if previous.get("costumes") == costumes and previous.get("dating") == dating:
+    if previous.get("costumes") == costumes and previous.get("dating") == dating and \
+            previous.get("commit") == BD2_VIEWER_LEGACY and previous.get("datingSource"):
         return BD2_PERFORMANCES, dump(previous)
-    return BD2_PERFORMANCES, dump({"generatedAt": now(), "source": f"{BD2_VIEWER_REPO}@{commit[:12]}",
-                                   "license": "MIT", "commit": commit, "costumes": costumes, "dating": dating})
+    return BD2_PERFORMANCES, dump({"generatedAt": now(), "source": f"{BD2_VIEWER_REPO}@{BD2_VIEWER_LEGACY[:12]}",
+                                   "license": "MIT", "commit": BD2_VIEWER_LEGACY, "costumes": costumes,
+                                   "datingSource": f"{BD2_NAMES_REPO}@{names_commit[:12]}", "dating": dating})
 
 
 # --- NIKKE ------------------------------------------------------------------
@@ -743,7 +777,8 @@ def build_azurlane(models: list[str], skins: dict, ships: dict, skipped: list | 
     paintings is ww-rm/azurlane_spinepainting's index: {ship: {"chName",
     "skins": {skin: {"chName", "spines": [{"skelName", "atlasName", ...}]}}}}.
     Each dynamic painting is a portrait made of Spine 3.8 layers, listed top
-    first; censored *_hx layers are left out. A painting the names miss uses
+    first; censored *_hx layers are left out, and so is a painting exported
+    as JSON skeletons, which the player cannot read. A painting the names miss uses
     the index's own names. actions maps a painting to its reactions (lists of
     animations played in order); those paintings also get an action display.
     voices (see azurlane_voices) gives a costume its voice lines, or its ship's
@@ -785,6 +820,11 @@ def build_azurlane(models: list[str], skins: dict, ships: dict, skipped: list | 
                       if not spine["skelName"].rsplit(".", 1)[0].endswith("_hx")]
             if not layers or not all(SAFE_FILE.fullmatch(name) for layer in layers for name in layer.values()):
                 raise ValueError(f"unexpected painting files in {folder}/{key}")
+            # The painting player reads binary skeletons only; a few are exported as JSON.
+            if not all(layer["skeleton"].endswith(".skel") for layer in layers):
+                if skipped is not None:
+                    skipped.append(f"{key} (JSON skeleton)")
+                continue
             owner = owners.get(key.lower())
             if owner:
                 ship, skin = owner
@@ -854,8 +894,8 @@ def update_azurlane() -> tuple[Path, str]:
     if not characters:
         raise ValueError("no Azur Lane Live2D model could be named")
     if skipped:
-        print(f"azurlane: {len(skipped)} models without a Chinese name left out "
-              f"(not yet in {AZURLANE_NAMES_REPO}): " + ", ".join(skipped))
+        print(f"azurlane: {len(skipped)} models left out (no Chinese name in {AZURLANE_NAMES_REPO} yet, "
+              "or a painting in JSON skeletons): " + ", ".join(skipped))
     previous = json.loads(AZURLANE_CATALOG.read_text(encoding="utf-8")) if AZURLANE_CATALOG.exists() else {}
     if previous.get("characters") == characters:
         return AZURLANE_CATALOG, dump(previous)
@@ -1014,9 +1054,15 @@ def main() -> int:
                                            ("nikke", update_nikke), ("azurlane", update_azurlane),
                                            ("destinychild", update_destinychild))
                if args.game in (game, "all")]
-    changed = []
+    changed, failed = [], []
     for update in updates:
-        path, content = update()
+        # A broken upstream holds back its own catalog, not the others.
+        try:
+            path, content = update()
+        except Exception as error:  # noqa: BLE001 - reported, and the run fails below
+            failed.append(update.__name__)
+            print(f"error: {update.__name__}: {type(error).__name__}: {error}", file=sys.stderr)
+            continue
         if not path.exists() or path.read_text(encoding="utf-8") != content:
             changed.append(path.relative_to(ROOT))
             if not args.check:
@@ -1024,8 +1070,11 @@ def main() -> int:
                 path.write_text(content, encoding="utf-8")
     for path in changed:
         print(("would update " if args.check else "updated ") + str(path))
-    if not changed:
+    if not changed and not failed:
         print("catalogs are up to date")
+    if failed:
+        print("failed: " + ", ".join(failed))
+        return 1
     return 1 if args.check and changed else 0
 
 

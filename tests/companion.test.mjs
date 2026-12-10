@@ -15,6 +15,8 @@ import {
   atlasPages,
   presentationForCostume,
   playableAnimations,
+  chooseAnimationVersion,
+  BD2_PC_VERSION,
   selectSkillAnimation,
   isLoopingSkill,
   configureViewports,
@@ -41,7 +43,7 @@ const catalog = {
 const preferences = overrides => normalizePreferences({ portraits: true, ...overrides });
 
 const ALL_GAMES = ['bd2', 'nikke', 'azurlane', 'destinychild'];
-const DEFAULTS = { voice: false, voiceVolume: 0.6, rotation: 3, resume: 'portrait', games: ALL_GAMES, knownGames: ALL_GAMES };
+const DEFAULTS = { voice: false, voiceVolume: 0.6, bd2Pc: false, rotation: 3, resume: 'portrait', games: ALL_GAMES, knownGames: ALL_GAMES };
 
 test('new preferences default to random people with display off; legacy enabled migrates only portrait visibility', () => {
   assert.deepEqual(normalizePreferences(null), {
@@ -62,7 +64,7 @@ test('preferences reject truthy strings, numbers, and non-string selection IDs',
     random: false, portraits: true, skills: true, rotation: 0, resume: 'both', games: ['bd2'], knownGames: ALL_GAMES, info: false,
     characterId: 'two', costumeKey: 'two-a/idle', skillAction: 'loop_2',
   }), {
-    random: false, portraits: true, skills: true, voice: false, voiceVolume: 0.6, rotation: 0, resume: 'both', games: ['bd2'], knownGames: ALL_GAMES,
+    random: false, portraits: true, skills: true, voice: false, voiceVolume: 0.6, bd2Pc: false, rotation: 0, resume: 'both', games: ['bd2'], knownGames: ALL_GAMES,
     characterId: 'two', costumeKey: 'two-a/idle', skillAction: 'loop_2',
   }, 'the retired info option is dropped');
   assert.deepEqual([true, 0].map(volume => normalizePreferences({ voice: true, voiceVolume: volume })).map(p => [p.voice, p.voiceVolume]),
@@ -148,6 +150,34 @@ const stillSkeleton = (overrides = {}) => ({
 });
 const animationNames = (names, mode, presentation) => playableAnimations(animations(names), mode, presentation)
   .map(animation => animation.name);
+
+// 泽尼斯「陌生兔女郎」(char061492) after the PC client: every animation in the
+// stores' (plain), One Store's (_v2) and the PC client's (_v3) versions.
+const versionedSkeleton = () => ({ animations: animations(['cut_A', 'cut_A_v2', 'cut_A_v3', 'loop', 'loop_2', 'loop_2_v2',
+  'loop_2_v3', 'loop_v2', 'loop_v3', 'cut_A_AD', 'idle1', 'idle1_v3', 'motion1_35', 'motion1_35_v3', 'stand_v2']) });
+
+test('a Brown Dust 2 skeleton plays one version under the plain names', () => {
+  const stores = chooseAnimationVersion(versionedSkeleton());
+  assert.deepEqual(stores.animations.map(animation => animation.name),
+    ['cut_A', 'loop', 'loop_2', 'cut_A_AD', 'idle1', 'motion1_35', 'stand_v2'], 'other versions leave; a _v2 without a plain name stays');
+  const source = versionedSkeleton();
+  const pcAnimations = Object.fromEntries(source.animations.map(animation => [animation.name, animation]));
+  const pc = chooseAnimationVersion(source, BD2_PC_VERSION);
+  assert.deepEqual(pc.animations.map(animation => animation.name),
+    ['cut_A', 'loop', 'loop_2', 'cut_A_AD', 'idle1', 'motion1_35', 'stand_v2']);
+  assert.equal(pc.animations[1], pcAnimations.loop_v3, 'the PC loop answers to loop');
+  assert.equal(pc.animations[3], pcAnimations.cut_A_AD, 'an animation without a PC version keeps the stores\' one');
+  assert.deepEqual(playableAnimations(pc.animations, 'skill').map(animation => animation.name), ['loop', 'loop_2'],
+    'the skill menu offers each loop once');
+  const plain = chooseAnimationVersion({ animations: animations(['idle', 'motion']) }, BD2_PC_VERSION);
+  assert.deepEqual(plain.animations.map(animation => animation.name), ['idle', 'motion'], 'a costume without versions is unchanged');
+});
+
+test('the PC version is off until chosen, and kept as a boolean', () => {
+  assert.equal(normalizePreferences().bd2Pc, false);
+  assert.equal(normalizePreferences({ bd2Pc: true }).bd2Pc, true);
+  assert.equal(normalizePreferences({ bd2Pc: 'yes' }).bd2Pc, false);
+});
 
 // The reported reference page, 阿奇拉·被封印的欲望 (char067902), exposes these
 // independent poses in this order, rather than the cut_A/cut_B transitions.
@@ -291,14 +321,17 @@ test('bundled GameKee profile retains the reported costume actions and exact cam
     .map(animation => animation.name), ['loop_2', 'loop']);
 });
 
-test('all numbered prestige costumes have their own portrait camera and compatible skill presets', () => {
+test('numbered prestige costumes keep their own portrait camera and compatible skill presets', () => {
   const presets = JSON.parse(readFileSync(new URL('../public/companion/gamekee-presets.json', import.meta.url)));
   const roster = JSON.parse(readFileSync(new URL('../public/companion/catalog.json', import.meta.url)));
   // Prestige costumes are numbered 9x (char000296); the roster may name them now.
   const number = costume => costumeKey(costume).match(/char\d{4}(9\d)\.skel$/)?.[1];
   const variants = roster.characters.flatMap(character => character.costumes).filter(costume => number(costume));
-  assert.equal(variants.length, 17);
-  for (const costume of variants) {
+  // The presets were taken from GameKee on 2026-11-16; a prestige costume
+  // released since frames itself like any costume without one.
+  const covered = variants.filter(costume => presentationForCostume(presets, costume));
+  assert.ok(covered.length >= 17, 'the 17 prestige costumes of 2026-11-16 keep their cameras');
+  for (const costume of covered) {
     const preset = presentationForCostume(presets, costume);
     assert.ok(preset.label.includes(`服装 ${number(costume)}`));
     assert.equal(preset.portrait.animation, 'idle');

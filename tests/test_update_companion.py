@@ -163,11 +163,16 @@ class AzurLaneCatalogTests(unittest.TestCase):
                 {"skelName": "z23_g.skel", "atlasName": "z23_g.atlas", "pages": []}]}}},
             "lingyangzhe3": {"chName": "领洋者", "skins": {"lingyangzhe3_2": {"chName": "入浴的小恶魔", "spines": [
                 {"skelName": "a.skel", "atlasName": "a.atlas", "pages": []}]}}},
+            "beierfasite": {"chName": "贝尔法斯特", "skins": {"beierfasite_g": {"chName": "贝尔法斯特.改", "spines": [
+                {"skelName": "beierfasite_g.json", "atlasName": "beierfasite_g.atlas", "pages": []}]}}},
         }
         skins = {**self.SKINS, "z23": {**self.SKINS["z23"], "z23_g": {"name": "Z23.改"}},
                  "lafei": {"lafei": {"name": "拉菲"}, "lafei_12": {"name": "白日慵懒"}}}
         ships = {**self.SHIPS, "lafei": {"name": "拉菲"}}
-        people = {person["name"]: person for person in update.build_azurlane(["Z23"], skins, ships, paintings=paintings)}
+        skipped = []
+        people = {person["name"]: person for person in update.build_azurlane(["Z23"], skins, ships, skipped, paintings=paintings)}
+        self.assertNotIn("贝尔法斯特", people, "a painting in JSON skeletons is left out")
+        self.assertEqual(skipped, ["beierfasite_g (JSON skeleton)"])
         lafei = people["拉菲"]["costumes"][0]
         self.assertEqual(lafei["label"], "白日慵懒")
         self.assertIsNone(lafei["cutscene"], "a dynamic painting is a portrait only")
@@ -402,14 +407,40 @@ class Bd2PerformanceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 update.build_bd2_performances(mappings)
 
-    def test_scenes_come_from_the_character_list(self):
-        characters = {"000296": {"dating": "illust_dating7", "datingUsesTracks": True},
-                      "000101": {"dating": ""}, "003303": {"dating": "illust_dating1"}}
-        self.assertEqual(update.build_bd2_dating(characters), {
+    def test_scenes_come_from_the_mod_manager_dating_ids(self):
+        data = {"characters": [{"costume_id": "000296", "dating_id": "7"},
+                               {"costume_id": "000101", "dating_id": None},
+                               {"costume_id": "067592", "dating_id": 23}]}
+        self.assertEqual(update.build_bd2_dating(data), {
             "char000296": {"skeleton": "spine/illust/illust_dating/illust_dating7/illust_dating7", "tracks": True},
-            "char003303": {"skeleton": "spine/illust/illust_dating/illust_dating1/illust_dating1", "tracks": False}})
-        with self.assertRaises(ValueError):
-            update.build_bd2_dating({"000296": {"dating": "../x"}})
+            "char067592": {"skeleton": "spine/illust/illust_dating/illust_dating23/illust_dating23", "tracks": True}})
+        for data in ({"characters": [{"costume_id": "000296", "dating_id": "../x"}]},
+                     {"characters": [{"costume_id": "29", "dating_id": "7"}]}, {"characters": []}, []):
+            with self.assertRaises(ValueError):
+                update.build_bd2_dating(data)
+
+
+class MainTests(unittest.TestCase):
+    def test_a_failing_source_holds_back_only_its_own_catalog(self):
+        unchanged = lambda path: (lambda: (path, path.read_text(encoding="utf-8")))
+        calls = []
+        def broken():
+            calls.append("broken")
+            raise ValueError("upstream moved")
+        def fine():
+            calls.append("fine")
+            return unchanged(update.NIKKE_CATALOG)()
+        with mock.patch.object(update, "update_bd2", unchanged(update.BD2_CATALOG)), \
+                mock.patch.object(update, "update_bd2_performances", broken), \
+                mock.patch.object(update, "update_nikke", fine), \
+                mock.patch.object(update, "update_azurlane", unchanged(update.AZURLANE_CATALOG)), \
+                mock.patch.object(update, "update_destinychild", unchanged(update.DC_CATALOG)), \
+                mock.patch("sys.argv", ["update_companion.py", "--check"]), \
+                redirect_stdout(io.StringIO()) as out, mock.patch("sys.stderr", io.StringIO()) as err:
+            self.assertEqual(update.main(), 1)
+        self.assertEqual(calls, ["broken", "fine"])
+        self.assertIn("upstream moved", err.getvalue())
+        self.assertIn("failed: broken", out.getvalue())
 
 
 class Bd2RosterTests(unittest.TestCase):

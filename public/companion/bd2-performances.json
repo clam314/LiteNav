@@ -1,8 +1,8 @@
 {
- "generatedAt": "2026-11-19T06:55:26+00:00",
- "source": "Jelosus2/BD2-L2D-Viewer@521213eefff1",
+ "generatedAt": "2026-12-10T01:06:06+00:00",
+ "source": "Jelosus2/BD2-L2D-Viewer@6dba5e6c4953",
  "license": "MIT",
- "commit": "521213eefff1061c8bb034dda49bd773a5292989",
+ "commit": "6dba5e6c4953261bd49414033758c69f356aa7b0",
  "costumes": {
   "char103301": [
    {
@@ -3374,6 +3374,7 @@
    }
   ]
  },
+ "datingSource": "bruhnn/BD2ModManager@da3531ddfda7",
  "dating": {
   "char000296": {
    "skeleton": "spine/illust/illust_dating/illust_dating7/illust_dating7",

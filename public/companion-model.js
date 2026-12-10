@@ -24,6 +24,8 @@ export function normalizePreferences(value, legacyEnabled = false) {
     // Azur Lane voice lines with reactions: off until the viewer turns them on.
     voice: boolean('voice', false),
     voiceVolume: typeof data.voiceVolume === 'number' && data.voiceVolume >= 0 && data.voiceVolume <= 1 ? data.voiceVolume : 0.6,
+    // Brown Dust 2 in the animations of its standalone PC client where a costume has them.
+    bd2Pc: boolean('bd2Pc', false),
     rotation: ROTATION_CHOICES.includes(data.rotation) ? data.rotation : DEFAULT_ROTATION,
     // The display to restore when the master switch turns the companion back on.
     resume: DISPLAY_MODES.includes(data.resume) ? data.resume : 'portrait',
@@ -144,6 +146,31 @@ export function atlasPages(text) {
   }
   if (!pages.length) throw new Error('角色纹理配置不完整');
   return pages;
+}
+
+// Brown Dust 2 keeps each version of a costume in one skeleton: idle, cut_A
+// and idle1 are the stores' versions; idle_v2 is One Store's and idle_v3 the
+// standalone PC client's (2026-12). The chosen version takes the plain name
+// and the other versions leave the skeleton, so every menu, performance,
+// scene and saved choice keeps addressing the plain names. An animation
+// whose plain name is not in the skeleton is not a version and stays.
+export const BD2_PC_VERSION = 'v3';
+const VERSIONED = /^(.+)_v(\d+)$/;
+
+export function chooseAnimationVersion(data, version = null) {
+  // Names are read before any is changed below.
+  const named = data.animations.map(animation => [animation.name, animation]);
+  const byName = new Map(named);
+  const chosen = [];
+  for (const [name, animation] of named) {
+    const base = VERSIONED.exec(name)?.[1];
+    if (base && byName.has(base)) continue;
+    const replacement = version ? byName.get(`${name}_${version}`) : null;
+    if (replacement) replacement.name = name;
+    chosen.push(replacement || animation);
+  }
+  data.animations = chosen;
+  return data;
 }
 
 export function presentationForCostume(presets, costume) {

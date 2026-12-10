@@ -1,7 +1,7 @@
 import { PREFERENCES_KEY, LEGACY_KEY, ROTATION_CHOICES, displayOf, withDisplay, costumeKey, gameOf, displayChanged,
   availableCharacters, paddedView,
   chooseCharacter, playableAnimations, configureViewports, presentationForCostume,
-  isLoopingSkill, selectSkillAnimation, completeSkin, PHYSICS } from './companion-model.js';
+  isLoopingSkill, selectSkillAnimation, completeSkin, chooseAnimationVersion, BD2_PC_VERSION, PHYSICS } from './companion-model.js';
 import { createCompanionStage } from './companion-stage.js';
 import { LOCAL_FALLBACK_CHARACTER, LOCAL_FALLBACK_COMMIT } from './companion-fallback.js';
 import { isExcludedCharacter } from './companion-exclusions.js';
@@ -95,6 +95,10 @@ export function initCompanion() {
         <legend>游戏</legend>
         <div class="companion-chips">${GAMES.map(game => `<label><input type="checkbox" name="companion-game" value="${game.id}"><span>${game.name}</span></label>`).join('')}</div>
       </fieldset>
+      <div class="companion-field companion-bd2-version" hidden>
+        <label class="companion-voice-row"><span>棕色尘埃2 PC 版动画</span><input class="companion-bd2-pc-switch" type="checkbox" role="switch" aria-label="棕色尘埃2 PC 版动画"></label>
+        <small class="companion-voice-note">已有 PC 独立客户端版本的服装改用它的动画（尺度更大），其余服装不变。</small>
+      </div>
       <div class="companion-field companion-voice" hidden>
         <label class="companion-voice-row"><span>碧蓝航线语音（日语）</span><input class="companion-voice-switch" type="checkbox" role="switch" aria-label="碧蓝航线语音"></label>
         <input class="companion-voice-volume" type="range" min="0" max="100" step="5" aria-label="语音音量">
@@ -128,6 +132,8 @@ export function initCompanion() {
   const voiceSwitch = root.querySelector('.companion-voice-switch');
   const voiceVolume = root.querySelector('.companion-voice-volume');
   const voiceNote = root.querySelector('.companion-voice-note');
+  const bd2VersionField = root.querySelector('.companion-bd2-version');
+  const bd2PcSwitch = root.querySelector('.companion-bd2-pc-switch');
   const fpsField = root.querySelector('.companion-fps');
   const fpsSwitch = root.querySelector('.companion-fps-switch');
   let live2dFps = readLive2DFps();
@@ -274,6 +280,8 @@ export function initCompanion() {
       input.disabled = input.checked && preferences.games.length === 1;
     });
     voiceField.hidden = !preferences.games.includes('azurlane');
+    bd2VersionField.hidden = !preferences.games.includes('bd2');
+    bd2PcSwitch.checked = preferences.bd2Pc;
     // The games that show Live2D models.
     fpsField.hidden = !preferences.games.some(game => game === 'azurlane' || game === 'destinychild');
     fpsSwitch.checked = live2dFps === 30;
@@ -676,6 +684,8 @@ export function initCompanion() {
     }
     const record = {
       layer, selection, mode: nextMode, skillAction: preferences.skillAction,
+      // Fixed for this load, so a switch made meanwhile loads anew rather than mixing.
+      bd2Version: gameOf(selection.character) === 'bd2' && preferences.bd2Pc ? BD2_PC_VERSION : null,
       // A costume with a 有缘之客 scene shows it as its action display during
       // random rotation, and when picked from the menu of a fixed person.
       assetMode: nextMode === 'skill' && selection.costume.dating &&
@@ -740,6 +750,7 @@ export function initCompanion() {
               record.player = loadedPlayer;
               const presentation = presentationForCostume(presentations, record.selection.costume);
               const data = loadedPlayer.skeleton.data;
+              if (gameOf(record.selection.character) === 'bd2') chooseAnimationVersion(data, record.bd2Version);
               if (record.assetMode === 'dating') {
                 // A scene left between two steps resumes there on its next
                 // visit, also after a reload; another tab's tour counts too.
@@ -766,6 +777,7 @@ export function initCompanion() {
               if (record.mode === 'skill' && assets.performances) {
                 for (const external of assets.externals) {
                   const read = readExternalSkeleton(spine, loadedPlayer.context, external);
+                  if (read) chooseAnimationVersion(read.data, record.bd2Version);
                   if (read) externals.set(external.source, read);
                 }
                 const durationOf = (name, source) => (source ? externals.get(source)?.data : data)?.findAnimation(name)?.duration;
@@ -1057,6 +1069,14 @@ export function initCompanion() {
     for (const record of [stage.active, stage.pending, stage.outgoing]) record?.player?.setMaxFps?.(live2dFps);
     updateUI();
   };
+  // Reloads a Brown Dust 2 costume on stage in the other version.
+  const reloadBd2 = () => {
+    if (selection && gameOf(selection.character) === 'bd2') void start(mode);
+  };
+  const onBd2Version = () => {
+    updatePreference({ bd2Pc: bd2PcSwitch.checked });
+    reloadBd2();
+  };
   const onFps = () => {
     live2dFps = fpsSwitch.checked ? 30 : 0;
     writeLive2DFps(live2dFps);
@@ -1125,6 +1145,7 @@ export function initCompanion() {
     if (previous.rotation !== preferences.rotation || previous.random !== preferences.random) scheduleRotation();
     if (event.key !== null && !displayChanged(previous, preferences)) {
       updateUI();
+      if (previous.bd2Pc !== preferences.bd2Pc) reloadBd2();
       return;
     }
     if (catalog) selectCharacter(false, true, false);
@@ -1142,6 +1163,7 @@ export function initCompanion() {
   rotationPicker.addEventListener('change', onRotation);
   gameInputs.forEach(input => input.addEventListener('change', onGame));
   voiceSwitch.addEventListener('change', onVoice);
+  bd2PcSwitch.addEventListener('change', onBd2Version);
   fpsSwitch.addEventListener('change', onFps);
   window.addEventListener('storage', onFpsStorage);
   voiceVolume.addEventListener('input', onVolume);
@@ -1249,6 +1271,7 @@ export function initCompanion() {
       rotationPicker.removeEventListener('change', onRotation);
       gameInputs.forEach(input => input.removeEventListener('change', onGame));
       voiceSwitch.removeEventListener('change', onVoice);
+      bd2PcSwitch.removeEventListener('change', onBd2Version);
       fpsSwitch.removeEventListener('change', onFps);
       window.removeEventListener('storage', onFpsStorage);
       voiceVolume.removeEventListener('input', onVolume);
