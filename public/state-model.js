@@ -48,6 +48,20 @@ export function localHostname(hostname) {
 
 // The address as server.py normalizes it: scheme added when missing (http for
 // LAN hosts), scheme and host lower-cased, host in punycode, the rest kept.
+// A picture inlined in the page, <link rel="icon" href="data:image/svg+xml,…">,
+// as single-page consoles often declare their icon. Kept as it is when small.
+export const DATA_ICON_LIMIT = 16 * 1024;
+const DATA_ICON = /^data:image\/(?:png|jpeg|gif|webp|avif|bmp|svg\+xml|x-icon|vnd\.microsoft\.icon)(?:;[\w=.+-]+)*,/i;
+
+// The inlined picture, or '' when it is not one or too large (as server.py's data_icon).
+export function dataIcon(value) {
+  // Browsers drop tabs and line breaks inside addresses.
+  const icon = (typeof value === 'string' ? value : '').replace(/[\t\n\r]/g, '').trim();
+  // eslint-disable-next-line no-control-regex
+  if (icon.length > DATA_ICON_LIMIT || /[\x00-\x1f\x7f]/.test(icon) || !DATA_ICON.test(icon)) return '';
+  return icon;
+}
+
 export function normalizeUrl(value) {
   if (typeof value !== 'string' || !value.trim()) throw new StateError('请填写网址');
   value = value.trim();
@@ -157,9 +171,12 @@ export function validateState(value) {
     const categoryId = item.categoryId || null;
     if (categoryId !== null && !categoryIds.has(categoryId)) throw new StateError('网址所属分类不存在');
     if (kind === 'website' && categoryId === null) throw new StateError('请为网址选择分类');
-    let icon = textField(item.icon, '图标', 4096);
+    let icon = textField(item.icon, '图标', DATA_ICON_LIMIT);
     if (icon.startsWith('http:') || icon.startsWith('https:')) icon = normalizeUrl(icon);
-    else if (icon && !/^[a-zA-Z0-9_/-]+(?:\.svg|\.png|\.ico|\.webp)?$/.test(icon)) throw new StateError('图标格式不正确');
+    else if (/^data:/i.test(icon)) {
+      icon = dataIcon(icon);
+      if (!icon) throw new StateError('图标格式不正确');
+    } else if (icon && !/^[a-zA-Z0-9_/-]+(?:\.svg|\.png|\.ico|\.webp)?$/.test(icon)) throw new StateError('图标格式不正确');
     const order = integer(pick(item, 'order', index), '网址顺序', 0, 100000);
     const cleaned = {
       id, name, url, icon, kind, categoryId,
@@ -247,11 +264,12 @@ export function cleanReadLater(items) {
     const id = textField(item.id, '稍后读条目', 100);
     if (!id) throw new StateError('稍后读格式不正确');
     const entry = { id, url: normalizeUrl(item.url), title: textField(item.title, '稍后读标题', 300), addedAt: isoStamp(item.addedAt, '加入时间') };
-    // The page's own icon is only a picture: one that is not a web address is dropped.
-    const icon = textField(item.icon, '图标', 4096);
+    // The page's own icon is only a picture: one that is not a web address
+    // or an inlined picture is dropped.
+    const icon = textField(item.icon, '图标', DATA_ICON_LIMIT);
     if (icon.startsWith('http:') || icon.startsWith('https:')) {
       try { entry.icon = normalizeUrl(icon); } catch { /* Dropped. */ }
-    }
+    } else if (dataIcon(icon)) entry.icon = dataIcon(icon);
     return entry;
   });
   // Stable sort, as Python's: equal times keep their order.

@@ -3,6 +3,7 @@
 import { api } from './backend.js';
 import { brandIcon } from './icons.js';
 import { addReadLater, pruneReadLater } from './read-later.js';
+import { dataIcon } from './state-model.js';
 
 export const PENDING_KEY = 'litenav.pendingSave';
 const LAST_CATEGORY_KEY = 'litenav.popupCategory';
@@ -65,7 +66,9 @@ async function start() {
     return;
   }
   const known = Boolean(meta.icon);
-  const icon = known ? meta.icon : /^https?:\/\//i.test(page.favIconUrl) ? page.favIconUrl : '';
+  // Chrome gives an inlined icon (data:image) as the tab's own.
+  const tabIcon = /^https?:\/\//i.test(page.favIconUrl) ? page.favIconUrl : dataIcon(page.favIconUrl);
+  const icon = known ? meta.icon : tabIcon;
   iconHolder.innerHTML = brandIcon(icon, meta.name, '', meta.url);
   form.elements.name.value = (known ? meta.name : page.title.trim() || meta.name).slice(0, 120);
 
@@ -94,7 +97,7 @@ async function start() {
     try {
       const latest = await api('/api/state');
       const { entries, existed } = addReadLater(pruneReadLater(latest.readLater, latest.settings),
-        { url: meta.url, title: page.title.trim() || form.elements.name.value.trim(), icon: /^https?:\/\//i.test(page.favIconUrl) ? page.favIconUrl : '' }, { id: uid() });
+        { url: meta.url, title: page.title.trim() || form.elements.name.value.trim(), icon: tabIcon }, { id: uid() });
       await api('/api/state', { method: 'PUT', body: JSON.stringify({ ...latest, readLater: entries }) });
       say(existed ? '已在稍后读里，已移到最前。' : '已添加到稍后读。');
       setTimeout(() => window.close(), 1200);

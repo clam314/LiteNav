@@ -49,12 +49,13 @@ function device(syncArea, now) {
 const urls = (entries) => entries.map((entry) => entry.url);
 
 test('adding a page puts it in front; adding it again moves it up and restarts its countdown', () => {
-  let { entries, existed } = addReadLater([], { url: 'example.com/a', title: ' 第一篇 ', icon: 'data:image/png;base64,AA' }, { id: 'a', now: at('2026-11-01T00:00:00Z') });
+  let { entries, existed } = addReadLater([], { url: 'example.com/a', title: ' 第一篇 ', icon: 'data:text/html,<b>x</b>' }, { id: 'a', now: at('2026-11-01T00:00:00Z') });
   assert.equal(existed, false);
   assert.deepEqual(entries, [{ id: 'a', url: 'https://example.com/a', title: '第一篇', addedAt: '2026-11-01T00:00:00.000Z' }]);
   ({ entries } = addReadLater(entries, { url: 'https://example.com/b', title: '第二篇', icon: 'https://example.com/i.png' }, { id: 'b', now: at('2026-11-02T00:00:00Z') }));
   assert.deepEqual(urls(entries), ['https://example.com/b', 'https://example.com/a']);
   assert.equal(entries[0].icon, 'https://example.com/i.png');
+  assert.equal(addReadLater([], { url: 'https://example.com/c', icon: 'data:image/svg+xml,%3Csvg%3E' }, { id: 'c', now: at('2026-11-02T00:00:00Z') }).entries[0].icon, 'data:image/svg+xml,%3Csvg%3E', 'an inlined picture is kept');
   ({ entries, existed } = addReadLater(entries, { url: 'https://example.com/a/', title: '换了标题' }, { id: 'c', now: at('2026-11-03T00:00:00Z') }));
   assert.equal(existed, true);
   assert.deepEqual(entries.map((entry) => [entry.id, entry.title, entry.addedAt]), [['a', '第一篇', '2026-11-03T00:00:00.000Z'], ['b', '第二篇', '2026-11-02T00:00:00.000Z']]);

@@ -104,6 +104,21 @@ def normalize_url(value: object) -> str:
         raise APIError("网址格式不正确") from None
 
 
+# A picture inlined in the page, <link rel="icon" href="data:image/svg+xml,…">,
+# as single-page consoles often declare their icon. Kept as it is when small.
+DATA_ICON_LIMIT = 16 * 1024
+DATA_ICON = re.compile(r"data:image/(?:png|jpeg|gif|webp|avif|bmp|svg\+xml|x-icon|vnd\.microsoft\.icon)(?:;[\w=.+-]+)*,", re.I)
+
+
+def data_icon(value: object) -> str:
+    """The inlined picture, or "" when it is not one or too large."""
+    # Browsers drop tabs and line breaks inside addresses.
+    icon = re.sub(r"[\t\n\r]", "", value if isinstance(value, str) else "").strip()
+    if len(icon) > DATA_ICON_LIMIT or re.search(r"[\x00-\x1f\x7f]", icon) or not DATA_ICON.match(icon):
+        return ""
+    return icon
+
+
 def text_field(value: object, label: str, maximum: int, default: str = "") -> str:
     if value is None:
         return default
@@ -180,9 +195,13 @@ def validate_state(value: object) -> dict:
             raise APIError("网址所属分类不存在")
         if kind == "website" and category_id is None:
             raise APIError("请为网址选择分类")
-        icon = text_field(item.get("icon"), "图标", 4096)
+        icon = text_field(item.get("icon"), "图标", DATA_ICON_LIMIT)
         if icon.startswith(("http:", "https:")):
             icon = normalize_url(icon)
+        elif icon.lower().startswith("data:"):
+            icon = data_icon(icon)
+            if not icon:
+                raise APIError("图标格式不正确")
         elif icon and not re.fullmatch(r"[a-zA-Z0-9_/-]+(?:\.svg|\.png|\.ico|\.webp)?", icon):
             raise APIError("图标格式不正确")
         cleaned = {
@@ -388,13 +407,16 @@ def clean_read_later(items: object) -> list:
             raise APIError("稍后读格式不正确")
         entry = {"id": entry_id, "url": normalize_url(item.get("url")), "title": text_field(item.get("title"), "稍后读标题", 300),
                  "addedAt": iso_stamp(item.get("addedAt"), "加入时间")}
-        # The page's own icon is only a picture: one that is not a web address is dropped.
-        icon = text_field(item.get("icon"), "图标", 4096)
+        # The page's own icon is only a picture: one that is not a web address
+        # or an inlined picture is dropped.
+        icon = text_field(item.get("icon"), "图标", DATA_ICON_LIMIT)
         if icon.startswith(("http:", "https:")):
             try:
                 entry["icon"] = normalize_url(icon)
             except APIError:
                 pass
+        elif data_icon(icon):
+            entry["icon"] = data_icon(icon)
         entries.append(entry)
     entries.sort(key=lambda item: item["addedAt"], reverse=True)
     kept, ids, urls = [], set(), set()
@@ -979,6 +1001,8 @@ class MetadataParser(HTMLParser):
 
     def icon_url(self, page_url):
         def resolve(base, href):
+            if href.strip().lower().startswith("data:"):
+                return data_icon(href)
             try:
                 target = urljoin(base, href)
                 if urlsplit(target).scheme in ("http", "https"):

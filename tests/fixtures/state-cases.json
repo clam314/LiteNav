@@ -1760,6 +1760,122 @@
    "error": "图标格式不正确"
   },
   {
+   "name": "inlined picture icons are kept",
+   "input": {
+    "categories": [
+     {
+      "id": "c1",
+      "name": "工具"
+     }
+    ],
+    "links": [
+     {
+      "id": "l1",
+      "name": "OpenList STRM",
+      "url": "http://nas.home:8088",
+      "categoryId": "c1",
+      "icon": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%235b5bd6'/%3E%3Cpath d='M8 7l9 5-9 5z' fill='white'/%3E%3C/svg%3E"
+     },
+     {
+      "id": "l2",
+      "name": "站点",
+      "url": "https://b.com",
+      "categoryId": "c1",
+      "icon": "data:image/png;base64,iVBORw0KGgo=",
+      "iconManual": true
+     }
+    ],
+    "readLater": [
+     {
+      "id": "r1",
+      "url": "https://c.com",
+      "addedAt": "2026-12-01T00:00:00Z",
+      "icon": "data:image/x-icon;base64,AAAB"
+     }
+    ]
+   },
+   "expect": {
+    "categories": [
+     {
+      "id": "c1",
+      "name": "工具",
+      "icon": "folder",
+      "column": 0,
+      "order": 0
+     }
+    ],
+    "links": [
+     {
+      "id": "l1",
+      "name": "OpenList STRM",
+      "url": "http://nas.home:8088",
+      "icon": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%235b5bd6'/%3E%3Cpath d='M8 7l9 5-9 5z' fill='white'/%3E%3C/svg%3E",
+      "kind": "website",
+      "categoryId": "c1",
+      "pinned": false,
+      "order": 0,
+      "pinnedOrder": 0,
+      "monitorEnabled": false
+     },
+     {
+      "id": "l2",
+      "name": "站点",
+      "url": "https://b.com",
+      "icon": "data:image/png;base64,iVBORw0KGgo=",
+      "kind": "website",
+      "categoryId": "c1",
+      "pinned": false,
+      "order": 1,
+      "pinnedOrder": 1,
+      "monitorEnabled": false,
+      "iconManual": true
+     }
+    ],
+    "settings": {
+     "checkInterval": 60,
+     "failureThreshold": 3,
+     "timeout": 5,
+     "openInNewTab": true,
+     "showCompanionButton": true,
+     "showRecent": true,
+     "sortFavoritesByUse": false,
+     "readLaterCleanup": true,
+     "readLaterDays": 30,
+     "theme": "dark"
+    },
+    "readLater": [
+     {
+      "id": "r1",
+      "url": "https://c.com",
+      "title": "",
+      "addedAt": "2026-12-01T00:00:00.000Z",
+      "icon": "data:image/x-icon;base64,AAAB"
+     }
+    ]
+   }
+  },
+  {
+   "name": "inlined icon that is not a picture",
+   "input": {
+    "categories": [
+     {
+      "id": "c1",
+      "name": "工具"
+     }
+    ],
+    "links": [
+     {
+      "id": "l1",
+      "name": "站点",
+      "url": "https://example.com",
+      "categoryId": "c1",
+      "icon": "data:text/html,<script>alert(1)</script>"
+     }
+    ]
+   },
+   "error": "图标格式不正确"
+  },
+  {
    "name": "optional fields",
    "input": {
     "categories": [
@@ -2376,7 +2492,7 @@
       "id": "noicon",
       "url": "https://example.org",
       "addedAt": "2026-11-03T00:00:00Z",
-      "icon": "data:image/png;base64,AAAA"
+      "icon": "data:text/html,<b>x</b>"
      }
     ]
    },

@@ -9,6 +9,7 @@ import { SCOPE_SECTIONS } from './sync-scope.js';
 import { markPersonalEdit } from './personal-sync.js';
 import { createUsageStore, recentIds, byUse, USAGE_KEY } from './usage.js';
 import { addReadLater, pruneReadLater, readLaterLeft } from './read-later.js';
+import { dataIcon, DATA_ICON_LIMIT } from './state-model.js';
 
 initCompanion();
 
@@ -328,7 +329,7 @@ function openReadLaterDialog() {
         if (!dialog.open) return;
         // The page's own title; else the site's name, unless that is only its address.
         title = metadata?.title || (metadata?.name && metadata.name !== domain(url) ? metadata.name : '');
-        if (/^https?:/.test(metadata?.icon || '')) pageIcon = metadata.icon;
+        if (/^https?:/.test(metadata?.icon || '') || dataIcon(metadata?.icon)) pageIcon = metadata.icon;
       }
       let existed = false;
       await mutate((state) => { ({ entries: state.readLater, existed } = addReadLater(pruneReadLater(state.readLater || [], state.settings), { url, title, icon: pageIcon }, { id: uid() })); });
@@ -707,7 +708,8 @@ function customIconUrl(input) {
   const value = input.trim();
   if (!value || /^\/icons\/(?:[\w-]+\/)*[\w-]+\.(?:svg|png|ico|webp)$/i.test(value)) return value;
   if (/^https?:\/\//i.test(value) && !/[\s\\]/.test(value)) return safeUrl(value);
-  throw new Error('请填写 HTTP 或 HTTPS 图片地址，或 /icons/ 下的图标路径');
+  if (dataIcon(value)) return dataIcon(value);
+  throw new Error('请填写 HTTP 或 HTTPS 图片地址、data:image 图片，或 /icons/ 下的图标路径');
 }
 
 // url and name fill in a new entry (加入导航 from 稍后读, whose entry readLaterId then goes).
@@ -727,7 +729,7 @@ function openLinkDialog({ id, kind = 'website', categoryId = '', pinned = false,
     '<div class="dialog-body"><div class="type-switch" aria-label="入口类型"><button type="button" data-kind="website" class="' + (draft.kind === 'website' ? 'is-active' : '') + '">' + icon('link', 15) + '网址</button><button type="button" data-kind="service" class="' + (draft.kind === 'service' ? 'is-active' : '') + '">' + icon('server', 15) + '服务</button></div>',
     '<label class="field"><span class="field-label">网址</span><input id="link-url" name="url" class="form-input" inputmode="url" autocomplete="url" spellcheck="false" placeholder="粘贴网址，例如 https://github.com" value="' + esc(draft.url) + '" required autofocus></label>',
     '<div class="recognition-row"><div class="dialog-preview-icon" id="link-preview">' + linkIcon(draft) + '</div><label class="recognition-copy"><span class="sr-only">名称</span><input class="form-input recognition-name" id="link-name" name="name" placeholder="自动识别名称，也可以修改" maxlength="120" value="' + esc(draft.name) + '" required><span class="recognition-status" id="metadata-status">' + (existing ? '名称和图标均可修改' : '粘贴网址后自动识别名称、图标和分类') + '</span></label></div>',
-    '<div class="field"><label class="field-label" for="link-icon">图标地址</label><div class="link-icon-controls"><input class="form-input" id="link-icon" name="icon" inputmode="url" autocomplete="off" spellcheck="false" maxlength="4096" aria-describedby="link-icon-error" placeholder="自动识别，也可粘贴图片地址" value="' + esc(draft.iconManual ? draft.icon : '') + '"><button type="button" class="btn btn-secondary" id="reset-link-icon">恢复自动</button></div><span class="field-hint" id="link-icon-error" role="status" hidden>图片预览失败，请检查图标地址。</span></div>',
+    '<div class="field"><label class="field-label" for="link-icon">图标地址</label><div class="link-icon-controls"><input class="form-input" id="link-icon" name="icon" inputmode="url" autocomplete="off" spellcheck="false" maxlength="' + DATA_ICON_LIMIT + '" aria-describedby="link-icon-error" placeholder="自动识别，也可粘贴图片地址" value="' + esc(draft.iconManual ? draft.icon : '') + '"><button type="button" class="btn btn-secondary" id="reset-link-icon">恢复自动</button></div><span class="field-hint" id="link-icon-error" role="status" hidden>图片预览失败，请检查图标地址。</span></div>',
     '<label class="field" id="link-category-field"><span class="field-label">分类</span><select class="form-select" id="link-category" name="categoryId">' + categoryNames + '</select></label>',
     '<label class="checkbox-row"><input type="checkbox" id="link-pinned" name="pinned" ' + (draft.pinned ? 'checked' : '') + '>加入常用</label>',
     existing && existing.pinned ? '<label class="field"><span class="field-label">常用排序</span><input class="form-input" id="link-position" type="number" min="1" max="' + favorites().length + '" value="' + (favorites().findIndex((link) => link.id === draft.id) + 1) + '"><span class="field-hint">也可以在首页整理模式下拖动排序</span></label>' : '',

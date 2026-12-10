@@ -5,6 +5,8 @@ import { createLocalStore, memoryLock } from '../public/local-store.js';
 import { probe, createMonitor, HEALTH_KEY } from '../public/monitor.js';
 import { classifyResponse, classifyNetError, linkStatus, checkLink, createLinkChecker, movedElsewhere, LINK_CHECK_KEY } from '../public/link-check.js';
 import { parsePage, pageCharset, fetchPage } from '../public/site-page.js';
+import { DATA_ICON_LIMIT } from '../public/state-model.js';
+import { brandIcon } from '../public/icons.js';
 import { parseBookmarks, bookmarksFromTree } from '../public/bookmarks.js';
 import { createLocalBackend } from '../public/local-backend.js';
 
@@ -188,6 +190,19 @@ test('parsePage reads the name and icon like server.py', () => {
   assert.equal(pageCharset('text/html; charset=GBK', ''), 'GBK');
   assert.equal(pageCharset('text/html', '<meta charset="gb2312">'), 'gb2312');
   assert.equal(pageCharset('', '<meta http-equiv="Content-Type" content="text/html; charset=big5">'), 'big5');
+});
+
+test('parsePage keeps an icon the page inlined as a small picture', () => {
+  // openlist-strm's console declares only this icon and serves no /favicon.ico.
+  const openlist = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%235b5bd6'/%3E%3Cpath d='M8 7l9 5-9 5z' fill='white'/%3E%3C/svg%3E";
+  assert.equal(parsePage(`<title>OpenList STRM</title><link rel="icon" href="${openlist}">`, 'http://nas.home:8088/').icon, openlist);
+  assert.equal(parsePage('<link rel="icon" href="data:image/png;base64,&#10;iVBORw0KGgo=">', 'https://a.com/').icon, 'data:image/png;base64,iVBORw0KGgo=', 'line breaks inside are dropped');
+  const huge = 'data:image/png;base64,' + 'A'.repeat(DATA_ICON_LIMIT);
+  assert.equal(parsePage(`<link rel="icon" href="${huge}"><link rel="apple-touch-icon" href="/t.png">`, 'https://a.com/').icon, 'https://a.com/t.png', 'too large: the next icon');
+  assert.equal(parsePage('<link rel="icon" href="data:text/plain,x">', 'https://a.com/').icon, 'https://a.com/favicon.ico', 'only pictures');
+  const shown = brandIcon(openlist, 'OpenList STRM', '', 'http://nas.home:8088/');
+  assert.match(shown, /src="data:image\/svg\+xml,%3Csvg xmlns=&#39;http:/);
+  assert.match(shown, /data-site-icon="http:\/\/nas.home:8088\/favicon.ico"/, 'the site\'s favicon stays behind it');
 });
 
 test('fetchPage decodes a GBK page and skips what is not HTML', async () => {

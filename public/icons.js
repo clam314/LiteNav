@@ -118,8 +118,10 @@ export function brandIcon(slug, name = '', className = '', siteUrl = '') {
   if (/^https?:\/\//i.test(source)) {
     url = httpUrl(source)?.href || url;
   }
+  // A picture the page inlined (checked when it was saved).
+  if (/^data:image\//i.test(source)) url = source;
   let fallback = '';
-  if (siteUrl && (url === '/icons/link.svg' || /^https?:\/\//i.test(url))) {
+  if (siteUrl && (url === '/icons/link.svg' || /^(?:https?:\/\/|data:)/i.test(url))) {
     const site = httpUrl(siteUrl);
     if (site) {
       const rootIcon = new URL('/favicon.ico', site).href;

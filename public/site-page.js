@@ -1,9 +1,10 @@
 // Name and icon of a web page, as server.py's MetadataParser reads them: the
-// og:site_name or <title>, and the first <link rel=icon> (then apple-touch-icon,
-// then /favicon.ico), resolved against <base href>. A tag scanner rather than
-// DOMParser, so it also runs in the background worker and under Node.
+// og:site_name or <title>, and the first <link rel=icon> (an inlined data:image
+// picture too, when small; then apple-touch-icon, then /favicon.ico), resolved
+// against <base href>. A tag scanner rather than DOMParser, so it also runs in
+// the background worker and under Node.
 import { decodeEntities } from './bookmarks.js';
-import { normalizeUrl } from './state-model.js';
+import { normalizeUrl, dataIcon } from './state-model.js';
 
 const attributesOf = (source) => {
   const attributes = {};
@@ -15,6 +16,7 @@ const attributesOf = (source) => {
 };
 
 function resolve(base, href) {
+  if (/^\s*data:/i.test(href)) return dataIcon(href);
   try {
     const target = new URL(href, base);
     if (target.protocol === 'http:' || target.protocol === 'https:') return normalizeUrl(target.href);

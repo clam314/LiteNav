@@ -506,6 +506,26 @@ class MetadataCase(unittest.TestCase):
                 self.assertEqual(result["icon"], expected_icon)
                 self.assertIsNone(result["categoryId"])
 
+    def test_icon_the_page_inlines_as_a_small_picture(self):
+        # openlist-strm's console declares only this icon and serves no /favicon.ico.
+        openlist = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%235b5bd6'/%3E%3Cpath d='M8 7l9 5-9 5z' fill='white'/%3E%3C/svg%3E"
+        huge = "data:image/png;base64," + "A" * server.DATA_ICON_LIMIT
+        cases = (
+            (f'<link rel="icon" href="{openlist}">', openlist),
+            ('<link rel="icon" href="data:image/png;base64,&#10;iVBORw0KGgo=">', "data:image/png;base64,iVBORw0KGgo="),
+            (f'<link rel="icon" href="{huge}"><link rel="apple-touch-icon" href="/t.png">', "http://nas.home:8088/t.png"),
+            ('<link rel="icon" href="data:text/plain,x">', "http://nas.home:8088/favicon.ico"),
+        )
+        for markup, expected_icon in cases:
+            with self.subTest(markup=markup[:60]):
+                response = io.BytesIO(("<title>OpenList STRM</title>" + markup).encode())
+                response.url = "http://nas.home:8088/"
+                response.headers = Message()
+                response.headers["Content-Type"] = "text/html; charset=utf-8"
+                with patch("server.urlopen", return_value=response):
+                    result = server.metadata("http://nas.home:8088", sample()["categories"])
+                self.assertEqual(result["icon"], expected_icon)
+
     def test_login_required_response_is_reachable(self):
         error = HTTPError("http://nas.home", 401, "Unauthorized", {}, None)
         with patch("server.urlopen", side_effect=error):

@@ -283,3 +283,12 @@
 - PC 版与原版的差别：首批 7 套里，PC 版只替换 1～6 个部件（胸部、腰臀、内衣等局部贴图），整幅画面有 100～200 个部件；拉德尔（`char003502`）的立绘两版相同，奥利维尔（`char003694`）的立绘只多了两个「19 禁」标记。侧栏这么小的画面里几乎看不出差别，而其他服装根本没有 PC 版，因此开关容易显得「没反应」。现在开关下方说明当前画面是否有 PC 版、是否已换用（如「当前画面已换用 PC 版（2 个动画）」「当前画面没有 PC 版动画，开关对它不起作用」，切换过程中显示「正在换用 PC 版…」）。
 - 部署：上一次推送（`8b8d02f`）的 Docker 构建失败。原因是浏览器回归测试规定菜单里只能有几个特定开关，新开关不在其中，镜像因此没有构建，服务器版仍是旧代码；Chrome 扩展构建成功。现已把新开关加入允许列表，本地用 Playwright 连续两次跑 `tests/companion_ui_browser.py`，9 项全部通过；`tests/link_icons_browser.py` 也通过。
 - 测试：`node --test tests/*.test.mjs` 254 项通过。
+
+## 页面内嵌的图标（2026-12-09）
+
+- 原因：openlist-strm 的控制台只用 `<link rel="icon" href="data:image/svg+xml,…">` 声明图标，也不提供 `/favicon.ico`。服务器版（`server.py`）和扩展（`site-page.js`）读网页时只接受 http(s) 图标地址，于是退回 `/favicon.ico`，得到 404，最后显示通用链接图标。扩展弹窗和右键「稍后读」取用标签页图标时也只认 http(s)，而 Chrome 给这类页面的标签页图标正是 `data:` 地址。
+- 改动：不超过 16 KB 的 `data:image/…`（png、jpeg、gif、webp、avif、bmp、svg+xml、ico）作为图标读取、保存和显示；其他 `data:` 内容和过大的图片仍丢弃，过大时改用页面里的下一个图标。服务器和扩展两边的校验规则一致（共享用例 `tests/fixtures/state-cases.json`）。手动填写图标时也可以粘贴 `data:image` 图片。
+- 实测：把 openlist-strm 的 `internal/server/web/index.html` 原样放在本地端口上，在添加对话框里粘贴地址，识别出名称「OpenList-STRM」和紫色播放图标；保存后「服务集」卡片显示该图标；测试数据已恢复。
+- 已保存的入口不会自动更新：打开编辑，点「恢复自动」重新识别即可。
+- 版本：服务器版和扩展都要更新。旧版服务器不接受 `data:` 图标，扩展同步含这类图标的数据时会被拒绝。
+- 测试：`node --test tests/*.test.mjs` 255 项、`python3 -m unittest discover -s tests` 122 项通过；`tests/link_icons_browser.py`、`tests/companion_ui_browser.py` 通过；扩展构建通过。

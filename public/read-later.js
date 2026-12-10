@@ -1,15 +1,15 @@
 // 稍后读: pages kept to read later, newest first. Shared by the page and the
 // extension's right-click menu; the rules for what is kept are in
 // state-model.js (cleanReadLater, pruneReadLater) and server.py.
-import { normalizeUrl, pruneReadLater, readLaterExpiry } from './state-model.js';
+import { normalizeUrl, pruneReadLater, readLaterExpiry, dataIcon } from './state-model.js';
 
 export { pruneReadLater, readLaterExpiry };
 
 const canonical = (url) => String(url || '').replace(/\/+$/, '');
 const DAY = 24 * 60 * 60 * 1000;
 
-// Only a web address is kept as the page's icon.
-const iconOf = (value) => (typeof value === 'string' && /^https?:\/\//i.test(value) && value.length <= 4096 ? value : '');
+// Only a web address or an inlined picture is kept as the page's icon.
+const iconOf = (value) => (typeof value === 'string' && /^https?:\/\//i.test(value) && value.length <= 4096 ? value : dataIcon(value));
 
 /**
  * Puts a page in front of the list. A page already there moves to the front
