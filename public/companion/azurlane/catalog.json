@@ -1,13 +1,13 @@
 {
- "generatedAt": "2026-11-21T14:36:00+00:00",
+ "generatedAt": "2026-12-10T01:23:35+00:00",
  "source": "bungaku-moe/AzurLaneLive2D@5435d971c655",
- "names": "Pelom777/AzurLaneData@323e02209bb6",
- "paintings": "ww-rm/azurlane_spinepainting@d37b5bd58b11",
- "voices": "Fernando2603/AzurLane@219db8feba07",
- "skinTable": "AzurLaneTools/AzurLaneLuaScripts@69edd04e6dda",
+ "names": "Pelom777/AzurLaneData@556257de636c",
+ "paintings": "ww-rm/azurlane_spinepainting@08c98ff1a098",
+ "voices": "Fernando2603/AzurLane@ba85e32a34c4",
+ "skinTable": "AzurLaneTools/AzurLaneLuaScripts@592a0a0cae0e",
  "commit": "5435d971c655ff6f2efb40d13de33e815fe6c199",
- "paintingCommit": "d37b5bd58b1140c2395bb2d22cf9bc80fda504d5",
- "voiceCommit": "219db8feba07058dde232c461218bdacaaefdc17",
+ "paintingCommit": "08c98ff1a098053ae1df4323e5efb288ca7538e9",
+ "voiceCommit": "ba85e32a34c4f90d977c3443eb0d4018b3662b0a",
  "characters": [
   {
    "id": "azurlane:abeikelongbi",
@@ -100,6 +100,21 @@
       "main_3": "403102/main3",
       "main_4": "403100/main4"
      }
+    },
+    {
+     "label": "黑与白的魔术师",
+     "outfit": "adaerbote_4",
+     "idle": {
+      "painting": "docs/adaerbote/adaerbote_4",
+      "layers": [
+       {
+        "skeleton": "adaerbote_4.skel",
+        "atlas": "adaerbote_4.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -402,16 +417,16 @@
       "painting": "docs/aijier/aijier",
       "layers": [
        {
-        "skeleton": "aijierT.skel",
-        "atlas": "aijierT.atlas"
+        "skeleton": "aijierB.skel",
+        "atlas": "aijierB.atlas"
        },
        {
         "skeleton": "aijierM.skel",
         "atlas": "aijierM.atlas"
        },
        {
-        "skeleton": "aijierB.skel",
-        "atlas": "aijierB.atlas"
+        "skeleton": "aijierT.skel",
+        "atlas": "aijierT.atlas"
        }
       ],
       "runtime": "3.8"
@@ -683,16 +698,16 @@
       "painting": "docs/aimudeng/aimudeng_4",
       "layers": [
        {
-        "skeleton": "aimudeng_4T.skel",
-        "atlas": "aimudeng_4T.atlas"
+        "skeleton": "aimudeng_4B.skel",
+        "atlas": "aimudeng_4B.atlas"
        },
        {
         "skeleton": "aimudeng_4M.skel",
         "atlas": "aimudeng_4M.atlas"
        },
        {
-        "skeleton": "aimudeng_4B.skel",
-        "atlas": "aimudeng_4B.atlas"
+        "skeleton": "aimudeng_4T.skel",
+        "atlas": "aimudeng_4T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -701,16 +716,16 @@
       "painting": "docs/aimudeng/aimudeng_4",
       "layers": [
        {
-        "skeleton": "aimudeng_4T.skel",
-        "atlas": "aimudeng_4T.atlas"
+        "skeleton": "aimudeng_4B.skel",
+        "atlas": "aimudeng_4B.atlas"
        },
        {
         "skeleton": "aimudeng_4M.skel",
         "atlas": "aimudeng_4M.atlas"
        },
        {
-        "skeleton": "aimudeng_4B.skel",
-        "atlas": "aimudeng_4B.atlas"
+        "skeleton": "aimudeng_4T.skel",
+        "atlas": "aimudeng_4T.atlas"
        }
       ],
       "runtime": "3.8",
@@ -737,6 +752,36 @@
       "main_2": "402073/main2",
       "main_3": "402073/main3"
      }
+    },
+    {
+     "label": "水畔的夕暮私语（动态立绘 1）",
+     "outfit": "aimudeng_5",
+     "idle": {
+      "painting": "docs/aimudeng/aimudeng_5",
+      "layers": [
+       {
+        "skeleton": "aimudeng_5.skel",
+        "atlas": "aimudeng_5.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
+     "label": "水畔的夕暮私语（动态立绘 2）",
+     "outfit": "aimudeng_5_asmr",
+     "idle": {
+      "painting": "docs/aimudeng/aimudeng_5_asmr",
+      "layers": [
+       {
+        "skeleton": "aimudeng_5_asmr.skel",
+        "atlas": "aimudeng_5_asmr.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -744,6 +789,21 @@
    "id": "azurlane:aisaikesi",
    "name": "埃塞克斯",
    "costumes": [
+    {
+     "label": "泳池里的默契训练",
+     "outfit": "aisaikesi_10",
+     "idle": {
+      "painting": "docs/aisaikesi/aisaikesi_10",
+      "layers": [
+       {
+        "skeleton": "aisaikesi_10.skel",
+        "atlas": "aisaikesi_10.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
     {
      "label": "Craft Fairytail",
      "outfit": "aisaikesi_4",
@@ -778,12 +838,27 @@
       "painting": "docs/aisaikesi/aisaikesi_7",
       "layers": [
        {
-        "skeleton": "aisaikesi_7T.skel",
-        "atlas": "aisaikesi_7T.atlas"
-       },
-       {
         "skeleton": "aisaikesi_7B.skel",
         "atlas": "aisaikesi_7B.atlas"
+       },
+       {
+        "skeleton": "aisaikesi_7T.skel",
+        "atlas": "aisaikesi_7T.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
+     "label": "水漾在疾驰之前",
+     "outfit": "aisaikesi_9",
+     "idle": {
+      "painting": "docs/aisaikesi/aisaikesi_9",
+      "layers": [
+       {
+        "skeleton": "aisaikesi_9.skel",
+        "atlas": "aisaikesi_9.atlas"
        }
       ],
       "runtime": "3.8"
@@ -799,6 +874,48 @@
        {
         "skeleton": "aisaikesi_g.skel",
         "atlas": "aisaikesi_g.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:alabama",
+   "name": "阿拉巴马",
+   "costumes": [
+    {
+     "label": "予你的镜头",
+     "outfit": "alabama_3",
+     "idle": {
+      "painting": "docs/alabama/alabama_3",
+      "layers": [
+       {
+        "skeleton": "alabama_3.skel",
+        "atlas": "alabama_3.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:aluomangshi",
+   "name": "阿罗芒什",
+   "costumes": [
+    {
+     "label": "足尖弓矢",
+     "outfit": "aluomangshi_2",
+     "idle": {
+      "painting": "docs/aluomangshi/aluomangshi_2",
+      "layers": [
+       {
+        "skeleton": "aluomangshi_2.skel",
+        "atlas": "aluomangshi_2.atlas"
        }
       ],
       "runtime": "3.8"
@@ -926,6 +1043,21 @@
       "main_2": "9600121/main2",
       "main_3": "9600121/main3"
      }
+    },
+    {
+     "label": "堕翼之诱",
+     "outfit": "anninvwang_3",
+     "idle": {
+      "painting": "docs/anninvwang/anninvwang_3",
+      "layers": [
+       {
+        "skeleton": "anninvwang_3.skel",
+        "atlas": "anninvwang_3.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -933,6 +1065,21 @@
    "id": "azurlane:antu",
    "name": "安土",
    "costumes": [
+    {
+     "label": "默认",
+     "outfit": "antu",
+     "idle": {
+      "painting": "docs/antu/antu",
+      "layers": [
+       {
+        "skeleton": "antu.skel",
+        "atlas": "antu.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
     {
      "label": "午夜的瑰色电梯",
      "outfit": "antu_2",
@@ -960,6 +1107,21 @@
       "main_3": "304091/main3",
       "main_4": "304091/main4"
      }
+    },
+    {
+     "label": "午夜的瑰色电梯（动态立绘）",
+     "outfit": "antu_3",
+     "idle": {
+      "painting": "docs/antu/antu_3",
+      "layers": [
+       {
+        "skeleton": "antu_3.skel",
+        "atlas": "antu_3.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -1008,6 +1170,27 @@
       "main_2": "499063/main2",
       "main_3": "499063/main3"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:aotuo",
+   "name": "奥托·冯·阿尔文斯莱本",
+   "costumes": [
+    {
+     "label": "笨女仆大危机？！",
+     "outfit": "aotuo_3",
+     "idle": {
+      "painting": "docs/aotuo/aotuo_3",
+      "layers": [
+       {
+        "skeleton": "aotuo_3.skel",
+        "atlas": "aotuo_3.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -1158,16 +1341,16 @@
       "painting": "docs/bailong/bailong",
       "layers": [
        {
-        "skeleton": "bailongT.skel",
-        "atlas": "bailongT.atlas"
+        "skeleton": "bailongB.skel",
+        "atlas": "bailongB.atlas"
        },
        {
         "skeleton": "bailongM.skel",
         "atlas": "bailongM.atlas"
        },
        {
-        "skeleton": "bailongB.skel",
-        "atlas": "bailongB.atlas"
+        "skeleton": "bailongT.skel",
+        "atlas": "bailongT.atlas"
        }
       ],
       "runtime": "3.8"
@@ -1302,6 +1485,21 @@
       "main_2": "807022/main2",
       "main_3": "807022/main3"
      }
+    },
+    {
+     "label": "风中的纯白絮语",
+     "outfit": "banerwei_4",
+     "idle": {
+      "painting": "docs/banerwei/banerwei_4",
+      "layers": [
+       {
+        "skeleton": "banerwei_4.skel",
+        "atlas": "banerwei_4.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -1334,6 +1532,27 @@
       "main_2": "206041/main2",
       "main_3": "206041/main3"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:bawu",
+   "name": "八舞耶俱矢·八舞夕弦",
+   "costumes": [
+    {
+     "label": "Blue Ocean Rendezvous",
+     "outfit": "bawu_2",
+     "idle": {
+      "painting": "docs/bawu/bawu_2",
+      "layers": [
+       {
+        "skeleton": "bawu_2.skel",
+        "atlas": "bawu_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -1447,6 +1666,25 @@
       "main_2": "105121/main2",
       "main_3": "105121/main3"
      }
+    },
+    {
+     "label": "与阳光一同闪耀",
+     "outfit": "beikaluolaina_3",
+     "idle": {
+      "painting": "docs/beikaluolaina/beikaluolaina_3",
+      "layers": [
+       {
+        "skeleton": "beikaluolaina_3.skel",
+        "atlas": "beikaluolaina_3.atlas"
+       },
+       {
+        "skeleton": "beikaluolaina_3_bg.skel",
+        "atlas": "beikaluolaina_3_bg.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -1653,16 +1891,16 @@
       "painting": "docs/bisimaiz/bisimaiz",
       "layers": [
        {
-        "skeleton": "bisimaiZT.skel",
-        "atlas": "bisimaiZT.atlas"
+        "skeleton": "bisimaiZB.skel",
+        "atlas": "bisimaiZB.atlas"
        },
        {
         "skeleton": "bisimaiZM.skel",
         "atlas": "bisimaiZM.atlas"
        },
        {
-        "skeleton": "bisimaiZB.skel",
-        "atlas": "bisimaiZB.atlas"
+        "skeleton": "bisimaiZT.skel",
+        "atlas": "bisimaiZT.atlas"
        }
       ],
       "runtime": "3.8"
@@ -1678,6 +1916,42 @@
        {
         "skeleton": "bisimaiZ_2T.skel",
         "atlas": "bisimaiZ_2T.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
+     "label": "沐光缀心",
+     "outfit": "bisimaiz_3",
+     "idle": {
+      "painting": "docs/bisimaiz/bisimaiz_3",
+      "layers": [
+       {
+        "skeleton": "bisimaiZ_3.skel",
+        "atlas": "bisimaiZ_3.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:bojiateli",
+   "name": "博加特里",
+   "costumes": [
+    {
+     "label": "情感数据维护中",
+     "outfit": "bojiateli_2",
+     "idle": {
+      "painting": "docs/bojiateli/bojiateli_2",
+      "layers": [
+       {
+        "skeleton": "bojiateli_2.skel",
+        "atlas": "bojiateli_2.atlas"
        }
       ],
       "runtime": "3.8"
@@ -1715,6 +1989,42 @@
       "main_2": "603031/main2",
       "main_3": "603031/main3"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:bote",
+   "name": "威廉·D·波特",
+   "costumes": [
+    {
+     "label": "默认",
+     "outfit": "bote",
+     "idle": {
+      "painting": "docs/bote/bote",
+      "layers": [
+       {
+        "skeleton": "bote.skel",
+        "atlas": "bote.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
+     "label": "女仆服务？天翻地覆！",
+     "outfit": "bote_2",
+     "idle": {
+      "painting": "docs/bote/bote_2",
+      "layers": [
+       {
+        "skeleton": "bote_2.skel",
+        "atlas": "bote_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -1862,12 +2172,12 @@
       "painting": "docs/buleisite/buleisite",
       "layers": [
        {
-        "skeleton": "buleisite_T.skel",
-        "atlas": "buleisite_T.atlas"
-       },
-       {
         "skeleton": "buleisite_B.skel",
         "atlas": "buleisite_B.atlas"
+       },
+       {
+        "skeleton": "buleisite_T.skel",
+        "atlas": "buleisite_T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -1938,7 +2248,7 @@
      "label": "默认",
      "outfit": "buli_super",
      "idle": {
-      "painting": "docs/buli/buli_super",
+      "painting": "docs/buli_super/buli_super",
       "layers": [
        {
         "skeleton": "buli_super.skel",
@@ -2386,12 +2696,12 @@
       "painting": "docs/dahuangfengii/dahuangfengii_2",
       "layers": [
        {
-        "skeleton": "dahuangfengII_2_T.skel",
-        "atlas": "dahuangfengII_2_T.atlas"
-       },
-       {
         "skeleton": "dahuangfengII_2_B.skel",
         "atlas": "dahuangfengII_2_B.atlas"
+       },
+       {
+        "skeleton": "dahuangfengII_2_T.skel",
+        "atlas": "dahuangfengII_2_T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -2411,12 +2721,12 @@
       "painting": "docs/daofeng/daofeng",
       "layers": [
        {
-        "skeleton": "daofengT.skel",
-        "atlas": "daofengT.atlas"
-       },
-       {
         "skeleton": "daofengB.skel",
         "atlas": "daofengB.atlas"
+       },
+       {
+        "skeleton": "daofengT.skel",
+        "atlas": "daofengT.atlas"
        }
       ],
       "runtime": "3.8"
@@ -2626,16 +2936,16 @@
       "painting": "docs/diliyasite/diliyasite_3",
       "layers": [
        {
-        "skeleton": "diliyasite_3T.skel",
-        "atlas": "diliyasite_3T.atlas"
+        "skeleton": "diliyasite_3B.skel",
+        "atlas": "diliyasite_3B.atlas"
        },
        {
         "skeleton": "diliyasite_3M.skel",
         "atlas": "diliyasite_3M.atlas"
        },
        {
-        "skeleton": "diliyasite_3B.skel",
-        "atlas": "diliyasite_3B.atlas"
+        "skeleton": "diliyasite_3T.skel",
+        "atlas": "diliyasite_3T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -2948,6 +3258,21 @@
       "main_2": "499023/main2",
       "main_3": "499023/main3"
      }
+    },
+    {
+     "label": "携心夜烛",
+     "outfit": "feiteliedadi_5",
+     "idle": {
+      "painting": "docs/feiteliedadi/feiteliedadi_5",
+      "layers": [
+       {
+        "skeleton": "feiteliedadi_5.skel",
+        "atlas": "feiteliedadi_5.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -3022,12 +3347,12 @@
       "painting": "docs/fengyun/fengyun_2",
       "layers": [
        {
-        "skeleton": "fengyun_2_T.skel",
-        "atlas": "fengyun_2_T.atlas"
-       },
-       {
         "skeleton": "fengyun_2_B.skel",
         "atlas": "fengyun_2_B.atlas"
+       },
+       {
+        "skeleton": "fengyun_2_T.skel",
+        "atlas": "fengyun_2_T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -3060,6 +3385,27 @@
       "main_2": "301863/main2",
       "main_3": "301863/main3"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:fulangxisike",
+   "name": "弗朗西斯科·卡拉乔洛",
+   "costumes": [
+    {
+     "label": "灯光下的自白",
+     "outfit": "fulangxisike_2",
+     "idle": {
+      "painting": "docs/fulangxisike/fulangxisike_2",
+      "layers": [
+       {
+        "skeleton": "fulangxisike_2.skel",
+        "atlas": "fulangxisike_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -3130,6 +3476,21 @@
       "main_3": "407041/main3",
       "main_4": "407041/main4"
      }
+    },
+    {
+     "label": "暮色邀约",
+     "outfit": "fulici_3",
+     "idle": {
+      "painting": "docs/fulici/fulici_3",
+      "layers": [
+       {
+        "skeleton": "fulici_3.skel",
+        "atlas": "fulici_3.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -3229,12 +3590,12 @@
       "painting": "docs/gaoxiong/gaoxiong_6",
       "layers": [
        {
-        "skeleton": "gaoxiong_6T.skel",
-        "atlas": "gaoxiong_6T.atlas"
-       },
-       {
         "skeleton": "gaoxiong_6B.skel",
         "atlas": "gaoxiong_6B.atlas"
+       },
+       {
+        "skeleton": "gaoxiong_6T.skel",
+        "atlas": "gaoxiong_6T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -3243,12 +3604,12 @@
       "painting": "docs/gaoxiong/gaoxiong_6",
       "layers": [
        {
-        "skeleton": "gaoxiong_6T.skel",
-        "atlas": "gaoxiong_6T.atlas"
-       },
-       {
         "skeleton": "gaoxiong_6B.skel",
         "atlas": "gaoxiong_6B.atlas"
+       },
+       {
+        "skeleton": "gaoxiong_6T.skel",
+        "atlas": "gaoxiong_6T.atlas"
        }
       ],
       "runtime": "3.8",
@@ -3335,6 +3696,21 @@
       "main_2": "603061/main2",
       "main_3": "603061/main3"
      }
+    },
+    {
+     "label": "间谍行动大失败！",
+     "outfit": "geliqiya_3",
+     "idle": {
+      "painting": "docs/geliqiya/geliqiya_3",
+      "layers": [
+       {
+        "skeleton": "geliqiya_3.skel",
+        "atlas": "geliqiya_3.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -3396,6 +3772,21 @@
    "name": "葛兹·冯·伯利欣根",
    "costumes": [
     {
+     "label": "默认",
+     "outfit": "gezi",
+     "idle": {
+      "painting": "docs/gezi/gezi",
+      "layers": [
+       {
+        "skeleton": "gezi.skel",
+        "atlas": "gezi.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
      "label": "赤红之月的幻想",
      "outfit": "gezi_2",
      "idle": {
@@ -3436,12 +3827,12 @@
       "painting": "docs/guandao/guandao",
       "layers": [
        {
-        "skeleton": "guandaoT.skel",
-        "atlas": "guandaoT.atlas"
-       },
-       {
         "skeleton": "guandaoB.skel",
         "atlas": "guandaoB.atlas"
+       },
+       {
+        "skeleton": "guandaoT.skel",
+        "atlas": "guandaoT.atlas"
        }
       ],
       "runtime": "3.8"
@@ -3658,6 +4049,27 @@
    ]
   },
   {
+   "id": "azurlane:haichou",
+   "name": "海筹",
+   "costumes": [
+    {
+     "label": "醒梦芳醇",
+     "outfit": "haichou_2",
+     "idle": {
+      "painting": "docs/haichou/haichou_2",
+      "layers": [
+       {
+        "skeleton": "haichou_2.skel",
+        "atlas": "haichou_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
    "id": "azurlane:hailunna",
    "name": "海伦娜",
    "costumes": [
@@ -3697,6 +4109,27 @@
        {
         "skeleton": "hailunna_5.skel",
         "atlas": "hailunna_5.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:haixiao_doa",
+   "name": "海咲",
+   "costumes": [
+    {
+     "label": "夜空盛放之花",
+     "outfit": "haixiao_3_doa",
+     "idle": {
+      "painting": "docs/haixiao_doa/haixiao_3_doa",
+      "layers": [
+       {
+        "skeleton": "haixiao_3_DOA.skel",
+        "atlas": "haixiao_3_DOA.atlas"
        }
       ],
       "runtime": "3.8"
@@ -3893,6 +4326,78 @@
    ]
   },
   {
+   "id": "azurlane:hongseshanmai",
+   "name": "红色山脉",
+   "costumes": [
+    {
+     "label": "盲打练习：触觉麻将",
+     "outfit": "hongseshanmai_2",
+     "idle": {
+      "painting": "docs/hongseshanmai/hongseshanmai_2",
+      "layers": [
+       {
+        "skeleton": "hongseshanmai_2.skel",
+        "atlas": "hongseshanmai_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:hu",
+   "name": "虎",
+   "costumes": [
+    {
+     "label": "默认",
+     "outfit": "hu",
+     "idle": {
+      "painting": "docs/hu/hu",
+      "layers": [
+       {
+        "skeleton": "hu.skel",
+        "atlas": "hu.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
+     "label": "临水的辰星（动态立绘 1）",
+     "outfit": "hu_2",
+     "idle": {
+      "painting": "docs/hu/hu_2",
+      "layers": [
+       {
+        "skeleton": "hu_2.skel",
+        "atlas": "hu_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
+     "label": "临水的辰星（动态立绘 2）",
+     "outfit": "hu_2_asmr",
+     "idle": {
+      "painting": "docs/hu/hu_2_asmr",
+      "layers": [
+       {
+        "skeleton": "hu_2_asmr.skel",
+        "atlas": "hu_2_asmr.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
    "id": "azurlane:huajia",
    "name": "华甲",
    "costumes": [
@@ -3903,16 +4408,37 @@
       "painting": "docs/huajia/huajia_2",
       "layers": [
        {
-        "skeleton": "huajia_2T.skel",
-        "atlas": "huajia_2T.atlas"
+        "skeleton": "huajia_2B.skel",
+        "atlas": "huajia_2B.atlas"
        },
        {
         "skeleton": "huajia_2M.skel",
         "atlas": "huajia_2M.atlas"
        },
        {
-        "skeleton": "huajia_2B.skel",
-        "atlas": "huajia_2B.atlas"
+        "skeleton": "huajia_2T.skel",
+        "atlas": "huajia_2T.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:huali",
+   "name": "华丽",
+   "costumes": [
+    {
+     "label": "唇齿之间",
+     "outfit": "huali_2",
+     "idle": {
+      "painting": "docs/huali/huali_2",
+      "layers": [
+       {
+        "skeleton": "huali_2.skel",
+        "atlas": "huali_2.atlas"
        }
       ],
       "runtime": "3.8"
@@ -3932,12 +4458,12 @@
       "painting": "docs/huanchang/huanchang_2",
       "layers": [
        {
-        "skeleton": "huanchang_2T.skel",
-        "atlas": "huanchang_2T.atlas"
-       },
-       {
         "skeleton": "huanchang_2B.skel",
         "atlas": "huanchang_2B.atlas"
+       },
+       {
+        "skeleton": "huanchang_2T.skel",
+        "atlas": "huanchang_2T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -3957,12 +4483,12 @@
       "painting": "docs/huangjiacaifu/huangjiacaifu_3",
       "layers": [
        {
-        "skeleton": "huangjiacaifu_3T.skel",
-        "atlas": "huangjiacaifu_3T.atlas"
-       },
-       {
         "skeleton": "huangjiacaifu_3B.skel",
         "atlas": "huangjiacaifu_3B.atlas"
+       },
+       {
+        "skeleton": "huangjiacaifu_3T.skel",
+        "atlas": "huangjiacaifu_3T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -4046,6 +4572,27 @@
    ]
   },
   {
+   "id": "azurlane:hude",
+   "name": "胡德",
+   "costumes": [
+    {
+     "label": "仅予一人的华宴",
+     "outfit": "hude_6",
+     "idle": {
+      "painting": "docs/hude/hude_6",
+      "layers": [
+       {
+        "skeleton": "hude_6.skel",
+        "atlas": "hude_6.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
    "id": "azurlane:huonululu",
    "name": "火奴鲁鲁",
    "costumes": [
@@ -4100,6 +4647,27 @@
       "main_2": "102124/main2",
       "main_3": "102124/main3"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:i14",
+   "name": "伊14",
+   "costumes": [
+    {
+     "label": "千面皆虚无",
+     "outfit": "i14_2",
+     "idle": {
+      "painting": "docs/i14/i14_2",
+      "layers": [
+       {
+        "skeleton": "i14_2.skel",
+        "atlas": "i14_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -4388,6 +4956,21 @@
       "main_2": "503012/main2",
       "main_3": "503012/main3"
      }
+    },
+    {
+     "label": "彻夜的杰作",
+     "outfit": "jianwu_4",
+     "idle": {
+      "painting": "docs/jianwu/jianwu_4",
+      "layers": [
+       {
+        "skeleton": "jianwu_4.skel",
+        "atlas": "jianwu_4.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -4667,6 +5250,21 @@
       "main_2": "9600030/main2",
       "main_3": "9600030/main3"
      }
+    },
+    {
+     "label": "微笑的白色魅影（动态立绘）",
+     "outfit": "jinluhao_4",
+     "idle": {
+      "painting": "docs/jinluhao/jinluhao_4",
+      "layers": [
+       {
+        "skeleton": "jinluhao_4.skel",
+        "atlas": "jinluhao_4.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -4720,6 +5318,42 @@
    ]
   },
   {
+   "id": "azurlane:jishang",
+   "name": "吉尚",
+   "costumes": [
+    {
+     "label": "Milk&Kiss（动态立绘 1）",
+     "outfit": "jishang_3",
+     "idle": {
+      "painting": "docs/jishang/jishang_3",
+      "layers": [
+       {
+        "skeleton": "jishang_3.skel",
+        "atlas": "jishang_3.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
+     "label": "Milk&Kiss（动态立绘 2）",
+     "outfit": "jishang_3_asmr",
+     "idle": {
+      "painting": "docs/jishang/jishang_3_asmr",
+      "layers": [
+       {
+        "skeleton": "jishang_3_asmr.skel",
+        "atlas": "jishang_3_asmr.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
    "id": "azurlane:jiuyun",
    "name": "酒匂",
    "costumes": [
@@ -4749,6 +5383,27 @@
       "main_2": "302231/main2",
       "main_3": "302231/main3"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:jumeihuali",
+   "name": "美莉艾拉 天使空降队/美花莉",
+   "costumes": [
+    {
+     "label": "献给幸运的你",
+     "outfit": "jumeihuali_2",
+     "idle": {
+      "painting": "docs/jumeihuali/jumeihuali_2",
+      "layers": [
+       {
+        "skeleton": "jumeihuali_2.skel",
+        "atlas": "jumeihuali_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -5033,6 +5688,27 @@
    ]
   },
   {
+   "id": "azurlane:kansasi",
+   "name": "堪萨斯",
+   "costumes": [
+    {
+     "label": "午夜休憩线",
+     "outfit": "kansasi_2",
+     "idle": {
+      "painting": "docs/kansasi/kansasi_2",
+      "layers": [
+       {
+        "skeleton": "kansasi_2.skel",
+        "atlas": "kansasi_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
    "id": "azurlane:kashan",
    "name": "喀山",
    "costumes": [
@@ -5115,6 +5791,27 @@
       "main_2": "905021/main2",
       "main_3": "905021/main3"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:keliaopeitela",
+   "name": "克利奥佩特拉",
+   "costumes": [
+    {
+     "label": "清凉的祝福试炼",
+     "outfit": "keliaopeitela_3",
+     "idle": {
+      "painting": "docs/keliaopeitela/keliaopeitela_3",
+      "layers": [
+       {
+        "skeleton": "keliaopeitela_3.skel",
+        "atlas": "keliaopeitela_3.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -5214,12 +5911,12 @@
       "painting": "docs/kewei/kewei_5",
       "layers": [
        {
-        "skeleton": "kewei_5T.skel",
-        "atlas": "kewei_5T.atlas"
-       },
-       {
         "skeleton": "kewei_5.skel",
         "atlas": "kewei_5.atlas"
+       },
+       {
+        "skeleton": "kewei_5T.skel",
+        "atlas": "kewei_5T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -5252,6 +5949,27 @@
       "main_2": "207055/main2",
       "main_3": "207055/main3"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:kuangsan",
+   "name": "时崎狂三",
+   "costumes": [
+    {
+     "label": "双生蔷薇",
+     "outfit": "kuangsan_2",
+     "idle": {
+      "painting": "docs/kuangsan/kuangsan_2",
+      "layers": [
+       {
+        "skeleton": "kuangsan_2.skel",
+        "atlas": "kuangsan_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -5361,12 +6079,12 @@
       "painting": "docs/lafei/lafei_12",
       "layers": [
        {
-        "skeleton": "lafei_12T.skel",
-        "atlas": "lafei_12T.atlas"
-       },
-       {
         "skeleton": "lafei_12B.skel",
         "atlas": "lafei_12B.atlas"
+       },
+       {
+        "skeleton": "lafei_12T.skel",
+        "atlas": "lafei_12T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -5416,16 +6134,16 @@
       "painting": "docs/lafeier/lafeier",
       "layers": [
        {
-        "skeleton": "lafeierT.skel",
-        "atlas": "lafeierT.atlas"
+        "skeleton": "lafeierB.skel",
+        "atlas": "lafeierB.atlas"
        },
        {
         "skeleton": "lafeierM.skel",
         "atlas": "lafeierM.atlas"
        },
        {
-        "skeleton": "lafeierB.skel",
-        "atlas": "lafeierB.atlas"
+        "skeleton": "lafeierT.skel",
+        "atlas": "lafeierT.atlas"
        }
       ],
       "runtime": "3.8"
@@ -5459,6 +6177,21 @@
       "main_3": "605081/main3",
       "main_4": "605081/main4"
      }
+    },
+    {
+     "label": "共绘的魔术杰作",
+     "outfit": "lafeier_3",
+     "idle": {
+      "painting": "docs/lafeier/lafeier_3",
+      "layers": [
+       {
+        "skeleton": "lafeier_3.skel",
+        "atlas": "lafeier_3.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -5659,6 +6392,21 @@
    "name": "列克星敦II",
    "costumes": [
     {
+     "label": "默认",
+     "outfit": "liekexingdunii",
+     "idle": {
+      "painting": "docs/liekexingdunii/liekexingdunii",
+      "layers": [
+       {
+        "skeleton": "liekexingdunII.skel",
+        "atlas": "liekexingdunII.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
      "label": "轻飘飘的拂拭时光",
      "outfit": "liekexingdunII_2",
      "idle": {
@@ -5685,6 +6433,27 @@
       "main_3": "107161/main3",
       "main_4": "107161/main4"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:lilisha",
+   "name": "莉莉艾露 天使空降队/理理沙",
+   "costumes": [
+    {
+     "label": "身心皆奉",
+     "outfit": "lilisha_2",
+     "idle": {
+      "painting": "docs/lilisha/lilisha_2",
+      "layers": [
+       {
+        "skeleton": "lilisha_2.skel",
+        "atlas": "lilisha_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -5749,6 +6518,27 @@
    ]
   },
   {
+   "id": "azurlane:linghangyuan3",
+   "name": "linghangyuan3_2",
+   "costumes": [
+    {
+     "label": "数据集：无数的我",
+     "outfit": "linghangyuan3_2",
+     "idle": {
+      "painting": "docs/linghangyuan3/linghangyuan3_2",
+      "layers": [
+       {
+        "skeleton": "linghangyuan3_2.skel",
+        "atlas": "linghangyuan3_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
    "id": "azurlane:linglai",
    "name": "绫濑",
    "costumes": [
@@ -5770,14 +6560,14 @@
    ]
   },
   {
-   "id": "azurlane:lingyangzhe3",
-   "name": "领洋者",
+   "id": "azurlane:lingyangzhe3_2",
+   "name": "lingyangzhe3_2",
    "costumes": [
     {
-     "label": "入浴的小恶魔",
+     "label": "默认",
      "outfit": "lingyangzhe3_2",
      "idle": {
-      "painting": "docs/lingyangzhe3/lingyangzhe3_2",
+      "painting": "docs/lingyangzhe3_2/lingyangzhe3_2",
       "layers": [
        {
         "skeleton": "lingyangzhe3_2.skel",
@@ -5980,7 +6770,7 @@
      "label": "沙滩上的女神",
      "outfit": "luna_2_doa",
      "idle": {
-      "painting": "docs/luna/luna_2_doa",
+      "painting": "docs/luna_doa/luna_2_doa",
       "layers": [
        {
         "skeleton": "luna_2_doa.skel",
@@ -6237,12 +7027,54 @@
       "painting": "docs/mabuerheide/mabuerheide_5",
       "layers": [
        {
-        "skeleton": "mabuerheide_5T.skel",
-        "atlas": "mabuerheide_5T.atlas"
-       },
-       {
         "skeleton": "mabuerheide_5B.skel",
         "atlas": "mabuerheide_5B.atlas"
+       },
+       {
+        "skeleton": "mabuerheide_5T.skel",
+        "atlas": "mabuerheide_5T.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:makeboluo",
+   "name": "马可波罗",
+   "costumes": [
+    {
+     "label": "好戏开幕！惊奇Show",
+     "outfit": "makeboluo_3",
+     "idle": {
+      "painting": "docs/makeboluo/makeboluo_3",
+      "layers": [
+       {
+        "skeleton": "makeboluo_3.skel",
+        "atlas": "makeboluo_3.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:makesi",
+   "name": "马克斯·殷麦曼",
+   "costumes": [
+    {
+     "label": "默认",
+     "outfit": "makesi",
+     "idle": {
+      "painting": "docs/makesi/makesi",
+      "layers": [
+       {
+        "skeleton": "makesi.skel",
+        "atlas": "makesi.atlas"
        }
       ],
       "runtime": "3.8"
@@ -6549,12 +7381,12 @@
       "painting": "docs/moermansike/moermansike_3",
       "layers": [
        {
-        "skeleton": "moermansike_3T.skel",
-        "atlas": "moermansike_3T.atlas"
-       },
-       {
         "skeleton": "moermansike_3B.skel",
         "atlas": "moermansike_3B.atlas"
+       },
+       {
+        "skeleton": "moermansike_3T.skel",
+        "atlas": "moermansike_3T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -6665,6 +7497,42 @@
       "main_3": "901073/main3",
       "main_4": "901073/main4"
      }
+    },
+    {
+     "label": "共坠的渴慕（动态立绘）",
+     "outfit": "mojiaduoer_5",
+     "idle": {
+      "painting": "docs/mojiaduoer/mojiaduoer_5",
+      "layers": [
+       {
+        "skeleton": "mojiaduoer_5.skel",
+        "atlas": "mojiaduoer_5.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:molici",
+   "name": "莫里茨亲王",
+   "costumes": [
+    {
+     "label": "神灯小姐的愿望游戏",
+     "outfit": "molici_2",
+     "idle": {
+      "painting": "docs/molici/molici_2",
+      "layers": [
+       {
+        "skeleton": "molici_2.skel",
+        "atlas": "molici_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -6723,6 +7591,63 @@
       "main_2": "101472/main2",
       "main_3": "101472/main3"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:mosike",
+   "name": "莫斯科",
+   "costumes": [
+    {
+     "label": "默认",
+     "outfit": "mosike",
+     "idle": {
+      "painting": "docs/mosike/mosike",
+      "layers": [
+       {
+        "skeleton": "mosike.skel",
+        "atlas": "mosike.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
+     "label": "待君落子之时",
+     "outfit": "mosike_2",
+     "idle": {
+      "painting": "docs/mosike/mosike_2",
+      "layers": [
+       {
+        "skeleton": "mosike_2.skel",
+        "atlas": "mosike_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:na_doa",
+   "name": "雫",
+   "costumes": [
+    {
+     "label": "于潮间嬉戏的少女",
+     "outfit": "na_2_doa",
+     "idle": {
+      "painting": "docs/na_doa/na_2_doa",
+      "layers": [
+       {
+        "skeleton": "na_2_DOA.skel",
+        "atlas": "na_2_DOA.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -6821,6 +7746,21 @@
       "main_3": "799021/main3",
       "main_4": "799021/main4"
      }
+    },
+    {
+     "label": "机械师的满分应援",
+     "outfit": "naximofu_4",
+     "idle": {
+      "painting": "docs/naximofu/naximofu_4",
+      "layers": [
+       {
+        "skeleton": "naximofu_4.skel",
+        "atlas": "naximofu_4.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -6922,6 +7862,27 @@
       "main_2": "332210/main2",
       "main_3": "332210/main3"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:niaohai",
+   "name": "鸟海",
+   "costumes": [
+    {
+     "label": "偷心怪盗",
+     "outfit": "niaohai_3",
+     "idle": {
+      "painting": "docs/niaohai/niaohai_3",
+      "layers": [
+       {
+        "skeleton": "niaohai_3.skel",
+        "atlas": "niaohai_3.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -7111,6 +8072,48 @@
    ]
   },
   {
+   "id": "azurlane:paidi_doa",
+   "name": "派蒂",
+   "costumes": [
+    {
+     "label": "毛茸茸乐园",
+     "outfit": "paidi_2_doa",
+     "idle": {
+      "painting": "docs/paidi_doa/paidi_2_doa",
+      "layers": [
+       {
+        "skeleton": "paidi_2_DOA.skel",
+        "atlas": "paidi_2_DOA.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:pasadina",
+   "name": "帕萨迪纳 ",
+   "costumes": [
+    {
+     "label": "惊喜游戏间",
+     "outfit": "pasadina_2",
+     "idle": {
+      "painting": "docs/pasadina/pasadina_2",
+      "layers": [
+       {
+        "skeleton": "pasadina_2.skel",
+        "atlas": "pasadina_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
    "id": "azurlane:pinghai",
    "name": "平海",
    "costumes": [
@@ -7213,16 +8216,16 @@
       "painting": "docs/pulimaosi/pulimaosi",
       "layers": [
        {
-        "skeleton": "pulimaosi_T.skel",
-        "atlas": "pulimaosi_T.atlas"
+        "skeleton": "pulimaosi_B.skel",
+        "atlas": "pulimaosi_B.atlas"
        },
        {
         "skeleton": "pulimaosi_M.skel",
         "atlas": "pulimaosi_M.atlas"
        },
        {
-        "skeleton": "pulimaosi_B.skel",
-        "atlas": "pulimaosi_B.atlas"
+        "skeleton": "pulimaosi_T.skel",
+        "atlas": "pulimaosi_T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -7292,6 +8295,27 @@
    ]
   },
   {
+   "id": "azurlane:qiannai_doa",
+   "name": "千乃",
+   "costumes": [
+    {
+     "label": "可爱动物装",
+     "outfit": "qiannai_2_doa",
+     "idle": {
+      "painting": "docs/qiannai_doa/qiannai_2_doa",
+      "layers": [
+       {
+        "skeleton": "qiannai_2_DOA.skel",
+        "atlas": "qiannai_2_DOA.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
    "id": "azurlane:qianwei",
    "name": "前卫",
    "costumes": [
@@ -7302,12 +8326,12 @@
       "painting": "docs/qianwei/qianwei",
       "layers": [
        {
-        "skeleton": "qianweiT.skel",
-        "atlas": "qianweiT.atlas"
-       },
-       {
         "skeleton": "qianweiB.skel",
         "atlas": "qianweiB.atlas"
+       },
+       {
+        "skeleton": "qianweiT.skel",
+        "atlas": "qianweiT.atlas"
        }
       ],
       "runtime": "3.8"
@@ -7432,12 +8456,33 @@
       "painting": "docs/qiershazhi/qiershazhi_3",
       "layers": [
        {
-        "skeleton": "qiershazhi_3T.skel",
-        "atlas": "qiershazhi_3T.atlas"
-       },
-       {
         "skeleton": "qiershazhi_3B.skel",
         "atlas": "qiershazhi_3B.atlas"
+       },
+       {
+        "skeleton": "qiershazhi_3T.skel",
+        "atlas": "qiershazhi_3T.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:qinli",
+   "name": "五河琴里",
+   "costumes": [
+    {
+     "label": "水边的女神",
+     "outfit": "qinli_2",
+     "idle": {
+      "painting": "docs/qinli/qinli_2",
+      "layers": [
+       {
+        "skeleton": "qinli_2.skel",
+        "atlas": "qinli_2.atlas"
        }
       ],
       "runtime": "3.8"
@@ -7476,6 +8521,37 @@
       "main_2": "1102011/main2",
       "main_3": "1102011/main3"
      }
+    },
+    {
+     "label": "秽翼天使",
+     "outfit": "qisheng_3",
+     "idle": {
+      "painting": "docs/qisheng/qisheng_3",
+      "layers": [
+       {
+        "skeleton": "qisheng_3.skel",
+        "atlas": "qisheng_3.atlas"
+       },
+       {
+        "skeleton": "qisheng_3B.skel",
+        "atlas": "qisheng_3B.atlas"
+       },
+       {
+        "skeleton": "qisheng_3M.skel",
+        "atlas": "qisheng_3M.atlas"
+       },
+       {
+        "skeleton": "qisheng_3M2.skel",
+        "atlas": "qisheng_3M2.atlas"
+       },
+       {
+        "skeleton": "qisheng_3T.skel",
+        "atlas": "qisheng_3T.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -7959,6 +9035,27 @@
    ]
   },
   {
+   "id": "azurlane:shixiang",
+   "name": "夜刀神十香",
+   "costumes": [
+    {
+     "label": "小憩时光",
+     "outfit": "shixiang_2",
+     "idle": {
+      "painting": "docs/shixiang/shixiang_2",
+      "layers": [
+       {
+        "skeleton": "shixiang_2.skel",
+        "atlas": "shixiang_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
    "id": "azurlane:shuixinghao",
    "name": "水星号",
    "costumes": [
@@ -8041,6 +9138,27 @@
       "main_2": "403054/main2",
       "main_3": "403054/main3"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:sisinai",
+   "name": "四糸乃",
+   "costumes": [
+    {
+     "label": "秘密基地",
+     "outfit": "sisinai_2",
+     "idle": {
+      "painting": "docs/sisinai/sisinai_2",
+      "layers": [
+       {
+        "skeleton": "sisinai_2.skel",
+        "atlas": "sisinai_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -8197,7 +9315,7 @@
      "label": "默认",
      "outfit": "suweiaitongmengnew",
      "idle": {
-      "painting": "docs/suweiaitongmengnew/suweiaitongmengnew",
+      "painting": "docs/suweiaitongmeng/suweiaitongmengnew",
       "layers": [
        {
         "skeleton": "suweiaitongmengNew.skel",
@@ -8378,6 +9496,27 @@
    ]
   },
   {
+   "id": "azurlane:tansuozhe_2",
+   "name": "tansuozhe_2",
+   "costumes": [
+    {
+     "label": "默认",
+     "outfit": "tansuozhe_2",
+     "idle": {
+      "painting": "docs/tansuozhe_2/tansuozhe_2",
+      "layers": [
+       {
+        "skeleton": "tansuozhe_2.skel",
+        "atlas": "tansuozhe_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
    "id": "azurlane:tashigan",
    "name": "塔什干",
    "costumes": [
@@ -8507,7 +9646,7 @@
      "label": "默认",
      "outfit": "tiancheng_cv",
      "idle": {
-      "painting": "docs/tiancheng/tiancheng_cv",
+      "painting": "docs/tiancheng_cv/tiancheng_cv",
       "layers": [
        {
         "skeleton": "tiancheng_cv.skel",
@@ -8603,6 +9742,62 @@
    ]
   },
   {
+   "id": "azurlane:tianjinfeng",
+   "name": "天津风",
+   "costumes": [
+    {
+     "label": "狐仙大人驾到（动态立绘 1）",
+     "outfit": "tianjinfeng_2",
+     "idle": {
+      "painting": "docs/tianjinfeng/tianjinfeng_2",
+      "layers": [
+       {
+        "skeleton": "tianjinfeng_2.skel",
+        "atlas": "tianjinfeng_2.atlas"
+       },
+       {
+        "skeleton": "tianjinfeng_2B.skel",
+        "atlas": "tianjinfeng_2B.atlas"
+       },
+       {
+        "skeleton": "tianjinfeng_2B2.skel",
+        "atlas": "tianjinfeng_2B2.atlas"
+       },
+       {
+        "skeleton": "tianjinfeng_2M.skel",
+        "atlas": "tianjinfeng_2M.atlas"
+       },
+       {
+        "skeleton": "tianjinfeng_2T.skel",
+        "atlas": "tianjinfeng_2T.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
+     "label": "狐仙大人驾到（动态立绘 2）",
+     "outfit": "tianjinfeng_3",
+     "idle": {
+      "painting": "docs/tianjinfeng/tianjinfeng_3",
+      "layers": [
+       {
+        "skeleton": "tianjinfeng_3B.skel",
+        "atlas": "tianjinfeng_3B.atlas"
+       },
+       {
+        "skeleton": "tianjinfeng_3T.skel",
+        "atlas": "tianjinfeng_3T.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
    "id": "azurlane:tianlangxing",
    "name": "天狼星",
    "costumes": [
@@ -8659,6 +9854,27 @@
       "main_2": "202204/main2",
       "main_3": "202204/main3"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:tiejiaohao",
+   "name": "铁角号",
+   "costumes": [
+    {
+     "label": "迷惘的堕天使",
+     "outfit": "tiejiaohao_2",
+     "idle": {
+      "painting": "docs/tiejiaohao/tiejiaohao_2",
+      "layers": [
+       {
+        "skeleton": "tiejiaohao_2.skel",
+        "atlas": "tiejiaohao_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -8720,6 +9936,21 @@
    "name": "U-2501",
    "costumes": [
     {
+     "label": "默认",
+     "outfit": "u2501",
+     "idle": {
+      "painting": "docs/u2501/u2501",
+      "layers": [
+       {
+        "skeleton": "u2501.skel",
+        "atlas": "u2501.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
      "label": "水幕后的珍宝",
      "outfit": "u2501_2",
      "idle": {
@@ -8762,6 +9993,27 @@
        {
         "skeleton": "u96_4.skel",
         "atlas": "u96_4.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:waerpalaisuo",
+   "name": "瓦尔帕莱索",
+   "costumes": [
+    {
+     "label": "默认",
+     "outfit": "waerpalaisuo",
+     "idle": {
+      "painting": "docs/waerpalaisuo/waerpalaisuo",
+      "layers": [
+       {
+        "skeleton": "waerpalaisuo.skel",
+        "atlas": "waerpalaisuo.atlas"
        }
       ],
       "runtime": "3.8"
@@ -8818,6 +10070,42 @@
       "main_3": "9600051/main3",
       "main_4": "9600050/main4"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:weikesibao",
+   "name": "维克斯堡",
+   "costumes": [
+    {
+     "label": "闪亮的赛车偶像（动态立绘 1）",
+     "outfit": "weikesibao_2",
+     "idle": {
+      "painting": "docs/weikesibao/weikesibao_2",
+      "layers": [
+       {
+        "skeleton": "weikesibao_2.skel",
+        "atlas": "weikesibao_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
+     "label": "闪亮的赛车偶像（动态立绘 2）",
+     "outfit": "weikesibao_3",
+     "idle": {
+      "painting": "docs/weikesibao/weikesibao_3",
+      "layers": [
+       {
+        "skeleton": "weikesibao_3.skel",
+        "atlas": "weikesibao_3.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -8980,12 +10268,12 @@
       "painting": "docs/weizhang/weizhang_2",
       "layers": [
        {
-        "skeleton": "weizhang_2T.skel",
-        "atlas": "weizhang_2T.atlas"
-       },
-       {
         "skeleton": "weizhang_2B.skel",
         "atlas": "weizhang_2B.atlas"
+       },
+       {
+        "skeleton": "weizhang_2T.skel",
+        "atlas": "weizhang_2T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -9106,6 +10394,27 @@
        {
         "skeleton": "wuerlixi_4.skel",
         "atlas": "wuerlixi_4.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:wuju",
+   "name": "无惧",
+   "costumes": [
+    {
+     "label": "炙焰冲刺！",
+     "outfit": "wuju_2",
+     "idle": {
+      "painting": "docs/wuju/wuju_2",
+      "layers": [
+       {
+        "skeleton": "wuju_2.skel",
+        "atlas": "wuju_2.atlas"
        }
       ],
       "runtime": "3.8"
@@ -9301,12 +10610,12 @@
       "painting": "docs/xiafei/xiafei_3",
       "layers": [
        {
-        "skeleton": "xiafei_3T.skel",
-        "atlas": "xiafei_3T.atlas"
-       },
-       {
         "skeleton": "xiafei_3B.skel",
         "atlas": "xiafei_3B.atlas"
+       },
+       {
+        "skeleton": "xiafei_3T.skel",
+        "atlas": "xiafei_3T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -9340,6 +10649,27 @@
    ]
   },
   {
+   "id": "azurlane:xiangdi_doa",
+   "name": "香迪",
+   "costumes": [
+    {
+     "label": "魅惑的特调饮品",
+     "outfit": "xiangdi_2_doa",
+     "idle": {
+      "painting": "docs/xiangdi_doa/xiangdi_2_doa",
+      "layers": [
+       {
+        "skeleton": "xiangdi_2_DOA.skel",
+        "atlas": "xiangdi_2_DOA.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
    "id": "azurlane:xianghe",
    "name": "翔鹤",
    "costumes": [
@@ -9369,6 +10699,21 @@
       "main_2": "307051/main2",
       "main_3": "307051/main3"
      }
+    },
+    {
+     "label": "飞雪织缘",
+     "outfit": "xianghe_4",
+     "idle": {
+      "painting": "docs/xianghe/xianghe_4",
+      "layers": [
+       {
+        "skeleton": "xianghe_4.skel",
+        "atlas": "xianghe_4.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -9385,6 +10730,27 @@
        {
         "skeleton": "xili_g.skel",
         "atlas": "xili_g.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:xinaoerliang",
+   "name": "新奥尔良",
+   "costumes": [
+    {
+     "label": "深夜的亲密触诊",
+     "outfit": "xinaoerliang_3",
+     "idle": {
+      "painting": "docs/xinaoerliang/xinaoerliang_3",
+      "layers": [
+       {
+        "skeleton": "xinaoerliang_3.skel",
+        "atlas": "xinaoerliang_3.atlas"
        }
       ],
       "runtime": "3.8"
@@ -9500,12 +10866,12 @@
       "painting": "docs/xinnong/xinnong",
       "layers": [
        {
-        "skeleton": "xinnongT.skel",
-        "atlas": "xinnongT.atlas"
-       },
-       {
         "skeleton": "xinnongB.skel",
         "atlas": "xinnongB.atlas"
+       },
+       {
+        "skeleton": "xinnongT.skel",
+        "atlas": "xinnongT.atlas"
        }
       ],
       "runtime": "3.8"
@@ -9631,6 +10997,27 @@
    ]
   },
   {
+   "id": "azurlane:xinuopu",
+   "name": "锡诺普",
+   "costumes": [
+    {
+     "label": "沉溺妄想",
+     "outfit": "xinuopu_2",
+     "idle": {
+      "painting": "docs/xinuopu/xinuopu_2",
+      "layers": [
+       {
+        "skeleton": "xinuopu_2.skel",
+        "atlas": "xinuopu_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
    "id": "azurlane:xinzexi",
    "name": "新泽西",
    "costumes": [
@@ -9686,12 +11073,12 @@
       "painting": "docs/xinzexi/xinzexi_4",
       "layers": [
        {
-        "skeleton": "xinzexi_4T.skel",
-        "atlas": "xinzexi_4T.atlas"
-       },
-       {
         "skeleton": "xinzexi_4B.skel",
         "atlas": "xinzexi_4B.atlas"
+       },
+       {
+        "skeleton": "xinzexi_4T.skel",
+        "atlas": "xinzexi_4T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -10093,6 +11480,21 @@
       "main_2": "399011/main2",
       "main_3": "399011/main3"
      }
+    },
+    {
+     "label": "夏日恋迹",
+     "outfit": "yichui_7",
+     "idle": {
+      "painting": "docs/yichui/yichui_7",
+      "layers": [
+       {
+        "skeleton": "yichui_7.skel",
+        "atlas": "yichui_7.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -10125,6 +11527,27 @@
       "main_2": "205015/main2",
       "main_3": "205015/main3"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:yilisi_doa",
+   "name": "伊莉丝",
+   "costumes": [
+    {
+     "label": "某位女神的午后",
+     "outfit": "yilisi_2_doa",
+     "idle": {
+      "painting": "docs/yilisi_doa/yilisi_2_doa",
+      "layers": [
+       {
+        "skeleton": "yilisi_2_DOA.skel",
+        "atlas": "yilisi_2_DOA.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -10226,16 +11649,31 @@
       "painting": "docs/yixian/yixian_2",
       "layers": [
        {
-        "skeleton": "yixian_2T.skel",
-        "atlas": "yixian_2T.atlas"
+        "skeleton": "yixian_2B.skel",
+        "atlas": "yixian_2B.atlas"
        },
        {
         "skeleton": "yixian_2M.skel",
         "atlas": "yixian_2M.atlas"
        },
        {
-        "skeleton": "yixian_2B.skel",
-        "atlas": "yixian_2B.atlas"
+        "skeleton": "yixian_2T.skel",
+        "atlas": "yixian_2T.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
+     "label": "细浪扶风",
+     "outfit": "yixian_4",
+     "idle": {
+      "painting": "docs/yixian/yixian_4",
+      "layers": [
+       {
+        "skeleton": "yixian_4.skel",
+        "atlas": "yixian_4.atlas"
        }
       ],
       "runtime": "3.8"
@@ -10297,12 +11735,12 @@
       "painting": "docs/yuanchou/yuanchou",
       "layers": [
        {
-        "skeleton": "yuanchouT.skel",
-        "atlas": "yuanchouT.atlas"
-       },
-       {
         "skeleton": "yuanchouB.skel",
         "atlas": "yuanchouB.atlas"
+       },
+       {
+        "skeleton": "yuanchouT.skel",
+        "atlas": "yuanchouT.atlas"
        }
       ],
       "runtime": "3.8"
@@ -10363,11 +11801,26 @@
      "label": "相伴于泳池之夜",
      "outfit": "yueke_ger_3",
      "idle": {
-      "painting": "docs/yueke/yueke_ger_3",
+      "painting": "docs/yueke_ger/yueke_ger_3",
       "layers": [
        {
         "skeleton": "yueke_ger_3.skel",
         "atlas": "yueke_ger_3.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
+     "label": "幻夜绮舞",
+     "outfit": "yueke_ger_4",
+     "idle": {
+      "painting": "docs/yueke_ger/yueke_ger_4",
+      "layers": [
+       {
+        "skeleton": "yueke_ger_4.skel",
+        "atlas": "yueke_ger_4.atlas"
        }
       ],
       "runtime": "3.8"
@@ -10387,16 +11840,16 @@
       "painting": "docs/yuekechengii/yuekechengii",
       "layers": [
        {
-        "skeleton": "yukechengIIT.skel",
-        "atlas": "yukechengIIT.atlas"
+        "skeleton": "yukechengIIB.skel",
+        "atlas": "yukechengIIB.atlas"
        },
        {
         "skeleton": "yukechengIIM.skel",
         "atlas": "yukechengIIM.atlas"
        },
        {
-        "skeleton": "yukechengIIB.skel",
-        "atlas": "yukechengIIB.atlas"
+        "skeleton": "yukechengIIT.skel",
+        "atlas": "yukechengIIT.atlas"
        }
       ],
       "runtime": "3.8"
@@ -10410,12 +11863,12 @@
       "painting": "docs/yuekechengii/yuekechengii_2",
       "layers": [
        {
-        "skeleton": "yuekechengII_2T.skel",
-        "atlas": "yuekechengII_2T.atlas"
-       },
-       {
         "skeleton": "yuekechengII_2B.skel",
         "atlas": "yuekechengII_2B.atlas"
+       },
+       {
+        "skeleton": "yuekechengII_2T.skel",
+        "atlas": "yuekechengII_2T.atlas"
        }
       ],
       "runtime": "3.8"
@@ -10450,6 +11903,21 @@
       "main_4": "107102/main4",
       "main_5": "107100/main5"
      }
+    },
+    {
+     "label": "交错的温柔时光（动态立绘）",
+     "outfit": "yuekechengii_4",
+     "idle": {
+      "painting": "docs/yuekechengii/yuekechengii_4",
+      "layers": [
+       {
+        "skeleton": "yuekechengII_4.skel",
+        "atlas": "yuekechengII_4.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -10466,6 +11934,42 @@
        {
         "skeleton": "yuekegongjue_4.skel",
         "atlas": "yuekegongjue_4.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:yunlong",
+   "name": "云龙",
+   "costumes": [
+    {
+     "label": "溶于重重夜色（动态立绘 1）",
+     "outfit": "yunlong_2",
+     "idle": {
+      "painting": "docs/yunlong/yunlong_2",
+      "layers": [
+       {
+        "skeleton": "yunlong_2.skel",
+        "atlas": "yunlong_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    },
+    {
+     "label": "溶于重重夜色（动态立绘 2）",
+     "outfit": "yunlong_3",
+     "idle": {
+      "painting": "docs/yunlong/yunlong_3",
+      "layers": [
+       {
+        "skeleton": "yunlong_3.skel",
+        "atlas": "yunlong_3.atlas"
        }
       ],
       "runtime": "3.8"
@@ -10583,6 +12087,27 @@
       "main_2": "401131/main2",
       "main_3": "401131/main3"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:z15",
+   "name": "Z15",
+   "costumes": [
+    {
+     "label": "水上的心跳“意外”",
+     "outfit": "z15_2",
+     "idle": {
+      "painting": "docs/z15/z15_2",
+      "layers": [
+       {
+        "skeleton": "z15_2.skel",
+        "atlas": "z15_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   },
@@ -10917,6 +12442,48 @@
       "main_2": "9600141/main2",
       "main_3": "9600141/main3"
      }
+    }
+   ]
+  },
+  {
+   "id": "azurlane:zhezhi",
+   "name": "鸢一折纸",
+   "costumes": [
+    {
+     "label": "司掌魅惑的精灵",
+     "outfit": "zhezhi_2",
+     "idle": {
+      "painting": "docs/zhezhi/zhezhi_2",
+      "layers": [
+       {
+        "skeleton": "zhezhi_2.skel",
+        "atlas": "zhezhi_2.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
+    }
+   ]
+  },
+  {
+   "id": "azurlane:zhuzi_doa",
+   "name": "筑紫 ",
+   "costumes": [
+    {
+     "label": "Dream Machine",
+     "outfit": "zhuzi_2_doa",
+     "idle": {
+      "painting": "docs/zhuzi_doa/zhuzi_2_doa",
+      "layers": [
+       {
+        "skeleton": "zhuzi_2_DOA.skel",
+        "atlas": "zhuzi_2_DOA.atlas"
+       }
+      ],
+      "runtime": "3.8"
+     },
+     "cutscene": null
     }
    ]
   }

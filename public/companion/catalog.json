@@ -1,7 +1,7 @@
 {
- "generatedAt": "2026-11-21T01:57:23+00:00",
- "source": "Brown-Dust-2-Asset@1f7de92e96f0",
- "commit": "1f7de92e96f0",
+ "generatedAt": "2026-12-10T01:15:11+00:00",
+ "source": "Brown-Dust-2-Asset@32fe9481f230",
+ "commit": "32fe9481f230",
  "characters": [
   {
    "id": "0001",
@@ -1037,6 +1037,20 @@
       "runtime": "4.2"
      },
      "bg": null
+    },
+    {
+     "label": "纯白圣诞",
+     "idle": {
+      "skeleton": "spine/char/char003502/char003502.skel",
+      "atlas": "spine/char/char003502/char003502.atlas",
+      "runtime": "4.2"
+     },
+     "cutscene": {
+      "skeleton": "spine/cutscenes/cutscene_char003502/cutscene_char003502.skel",
+      "atlas": "spine/cutscenes/cutscene_char003502/cutscene_char003502.atlas",
+      "runtime": "4.2"
+     },
+     "bg": null
     }
    ]
   },
@@ -1109,6 +1123,20 @@
       "bg/003604_1.png",
       "bg/003604_2.png"
      ]
+    },
+    {
+     "label": "魔法冬日",
+     "idle": {
+      "skeleton": "spine/char/char003694/char003694.skel",
+      "atlas": "spine/char/char003694/char003694.atlas",
+      "runtime": "4.2"
+     },
+     "cutscene": {
+      "skeleton": "spine/cutscenes/cutscene_char003694/cutscene_char003694.skel",
+      "atlas": "spine/cutscenes/cutscene_char003694/cutscene_char003694.atlas",
+      "runtime": "4.2"
+     },
+     "bg": null
     }
    ]
   },
@@ -1441,6 +1469,16 @@
       "atlas": "spine/cutscenes/cutscene_char004202/cutscene_char004202.atlas",
       "runtime": "4.2"
      },
+     "bg": null
+    },
+    {
+     "label": "服装 92",
+     "idle": {
+      "skeleton": "spine/char/char004292/char004292.skel",
+      "atlas": "spine/char/char004292/char004292.atlas",
+      "runtime": "4.2"
+     },
+     "cutscene": null,
      "bg": null
     }
    ]
@@ -2987,6 +3025,20 @@
       "bg/067504_1.png",
       "bg/067504_2.png"
      ]
+    },
+    {
+     "label": "逾矩圣诞",
+     "idle": {
+      "skeleton": "spine/char/char067592/char067592.skel",
+      "atlas": "spine/char/char067592/char067592.atlas",
+      "runtime": "4.2"
+     },
+     "cutscene": {
+      "skeleton": "spine/cutscenes/cutscene_char067592/cutscene_char067592.skel",
+      "atlas": "spine/cutscenes/cutscene_char067592/cutscene_char067592.atlas",
+      "runtime": "4.2"
+     },
+     "bg": null
     }
    ]
   },
@@ -3119,6 +3171,20 @@
       "runtime": "4.2"
      },
      "bg": null
+    },
+    {
+     "label": "奇迹圣诞",
+     "idle": {
+      "skeleton": "spine/char/char067804/char067804.skel",
+      "atlas": "spine/char/char067804/char067804.atlas",
+      "runtime": "4.2"
+     },
+     "cutscene": {
+      "skeleton": "spine/cutscenes/cutscene_char067804/cutscene_char067804.skel",
+      "atlas": "spine/cutscenes/cutscene_char067804/cutscene_char067804.atlas",
+      "runtime": "4.2"
+     },
+     "bg": null
     }
    ]
   },
@@ -3174,6 +3240,16 @@
       "atlas": "spine/cutscenes/cutscene_char068001/cutscene_char068001.atlas",
       "runtime": "4.2"
      },
+     "bg": null
+    },
+    {
+     "label": "服装 02",
+     "idle": {
+      "skeleton": "spine/char/char068002/char068002.skel",
+      "atlas": "spine/char/char068002/char068002.atlas",
+      "runtime": "4.2"
+     },
+     "cutscene": null,
      "bg": null
     }
    ]
@@ -3638,5 +3714,5 @@
    ]
   }
  ],
- "names": "bruhnn/BD2ModManager@d65f370065b6"
+ "names": "bruhnn/BD2ModManager@da3531ddfda7"
 }

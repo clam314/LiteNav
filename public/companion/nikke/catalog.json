@@ -1,8 +1,8 @@
 {
- "generatedAt": "2026-11-30T13:59:29+00:00",
- "source": "Nikke-db/Nikke-db.github.io@5c5fcd4b2660",
- "names": "Nikke-db/nikke-db-vue@a5134bdf3e53",
- "commit": "5c5fcd4b2660794ea7dfde3ec2d2108a2deee087",
+ "generatedAt": "2026-12-10T01:18:59+00:00",
+ "source": "Nikke-db/Nikke-db.github.io@06f69baca93e",
+ "names": "Nikke-db/nikke-db-vue@9dc24c03d7d6",
+ "commit": "06f69baca93e92e68e75b2c82ff49a2686d378bd",
  "characters": [
   {
    "id": "nikke:c010",
@@ -582,6 +582,25 @@
       "atlas": "l2d/c030_02/cover/c030_02_cover_00.atlas",
       "runtime": "4.1"
      }
+    },
+    {
+     "label": "锦衣藏徽",
+     "outfit": "c030_03",
+     "idle": {
+      "skeleton": "l2d/c030_03/c030_03_00.skel",
+      "atlas": "l2d/c030_03/c030_03_00.atlas",
+      "runtime": "4.1"
+     },
+     "cutscene": {
+      "skeleton": "l2d/c030_03/aim/c030_03_aim_00.skel",
+      "atlas": "l2d/c030_03/aim/c030_03_aim_00.atlas",
+      "runtime": "4.1"
+     },
+     "cover": {
+      "skeleton": "l2d/c030_03/cover/c030_03_cover_00.skel",
+      "atlas": "l2d/c030_03/cover/c030_03_cover_00.atlas",
+      "runtime": "4.1"
+     }
     }
    ]
   },
@@ -651,6 +670,25 @@
      "cover": {
       "skeleton": "l2d/c033/cover/c033_cover_00.skel",
       "atlas": "l2d/c033/cover/c033_cover_00.atlas",
+      "runtime": "4.1"
+     }
+    },
+    {
+     "label": "眼花驯鹿",
+     "outfit": "c034",
+     "idle": {
+      "skeleton": "l2d/c034/c034_00.skel",
+      "atlas": "l2d/c034/c034_00.atlas",
+      "runtime": "4.1"
+     },
+     "cutscene": {
+      "skeleton": "l2d/c034/aim/c034_aim_00.skel",
+      "atlas": "l2d/c034/aim/c034_aim_00.atlas",
+      "runtime": "4.1"
+     },
+     "cover": {
+      "skeleton": "l2d/c034/cover/c034_cover_00.skel",
+      "atlas": "l2d/c034/cover/c034_cover_00.atlas",
       "runtime": "4.1"
      }
     }
@@ -4389,6 +4427,25 @@
      }
     },
     {
+     "label": "纱隐牡丹",
+     "outfit": "c280_02",
+     "idle": {
+      "skeleton": "l2d/c280_02/c280_02_00.skel",
+      "atlas": "l2d/c280_02/c280_02_00.atlas",
+      "runtime": "4.1"
+     },
+     "cutscene": {
+      "skeleton": "l2d/c280_02/aim/c280_02_aim_00.skel",
+      "atlas": "l2d/c280_02/aim/c280_02_aim_00.atlas",
+      "runtime": "4.1"
+     },
+     "cover": {
+      "skeleton": "l2d/c280_02/cover/c280_02_cover_00.skel",
+      "atlas": "l2d/c280_02/cover/c280_02_cover_00.atlas",
+      "runtime": "4.1"
+     }
+    },
+    {
      "label": "高雅海洋",
      "outfit": "c283",
      "idle": {
@@ -5106,6 +5163,25 @@
      "cover": {
       "skeleton": "l2d/c355/cover/c355_cover_00.skel",
       "atlas": "l2d/c355/cover/c355_cover_00.atlas",
+      "runtime": "4.1"
+     }
+    },
+    {
+     "label": "天真的女仆 毛绒兔兔",
+     "outfit": "c355_01",
+     "idle": {
+      "skeleton": "l2d/c355_01/c355_01_00.skel",
+      "atlas": "l2d/c355_01/c355_01_00.atlas",
+      "runtime": "4.1"
+     },
+     "cutscene": {
+      "skeleton": "l2d/c355_01/aim/c355_01_aim_00.skel",
+      "atlas": "l2d/c355_01/aim/c355_01_aim_00.atlas",
+      "runtime": "4.1"
+     },
+     "cover": {
+      "skeleton": "l2d/c355_01/cover/c355_01_cover_00.skel",
+      "atlas": "l2d/c355_01/cover/c355_01_cover_00.atlas",
       "runtime": "4.1"
      }
     }
@@ -6635,6 +6711,25 @@
       "atlas": "l2d/c520_01/cover/c520_01_cover_00.atlas",
       "runtime": "4.1"
      }
+    },
+    {
+     "label": "圣诞蛋糕",
+     "outfit": "c522",
+     "idle": {
+      "skeleton": "l2d/c522/c522_00.skel",
+      "atlas": "l2d/c522/c522_00.atlas",
+      "runtime": "4.1"
+     },
+     "cutscene": {
+      "skeleton": "l2d/c522/aim/c522_aim_00.skel",
+      "atlas": "l2d/c522/aim/c522_aim_00.atlas",
+      "runtime": "4.1"
+     },
+     "cover": {
+      "skeleton": "l2d/c522/cover/c522_cover_00.skel",
+      "atlas": "l2d/c522/cover/c522_cover_00.atlas",
+      "runtime": "4.1"
+     }
     }
    ]
   },
@@ -7911,7 +8006,7 @@
   {
    "id": "nikke:c831",
    "name": "零",
-   "aka": "Rei",
+   "aka": "Rei Ayanami",
    "costumes": [
     {
      "label": "默认",
