@@ -272,7 +272,7 @@ def run_cases(browser, origin, case_filter=None):
         assert saved["characterId"] == "0002"
         assert saved["costumeKey"] == "spine/char/char000201/char000201.skel"
         names = [switch.get_attribute("aria-label") for switch in page.get_by_role("switch").all()]
-        assert names.count("角色陪伴") == 1 and set(names) <= {"角色陪伴", "碧蓝航线语音", "Live2D 每秒 30 帧"}, \
+        assert names.count("角色陪伴") == 1 and set(names) <= {"角色陪伴", "棕色尘埃2 PC 版动画", "碧蓝航线语音", "Live2D 每秒 30 帧"}, \
             f"one master switch, and per-display switches stay gone: {names}"
 
     case("a saved male is removed from selection and replaced before rendering", saved_male,

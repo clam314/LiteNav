@@ -157,6 +157,12 @@ export function atlasPages(text) {
 export const BD2_PC_VERSION = 'v3';
 const VERSIONED = /^(.+)_v(\d+)$/;
 
+// How many animations of the skeleton have a version (v3: the PC client's).
+export function versionedAnimations(data, version) {
+  const names = new Set(data.animations.map(animation => animation.name));
+  return [...names].filter(name => !VERSIONED.test(name) && names.has(`${name}_${version}`)).length;
+}
+
 export function chooseAnimationVersion(data, version = null) {
   // Names are read before any is changed below.
   const named = data.animations.map(animation => [animation.name, animation]);
@@ -228,8 +234,9 @@ export function selectSkillAnimation(animations, savedName, presentation) {
 export const PHYSICS = { none: 0, reset: 1, update: 2, pose: 3 };
 
 export function visibleArtBounds(skeleton, animations, steps = 60) {
-  const bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity };
-  const lowest = [];
+  // Each drawn slot's extent over the whole loop, and each frame's lowest point per slot.
+  const parts = new Map();
+  const frames = [];
   let vertices = new Float32Array(1024);
   for (const animation of animations) {
     if (!animation) continue;
@@ -239,7 +246,7 @@ export function visibleArtBounds(skeleton, animations, steps = 60) {
       const time = i * stepTime;
       animation.apply(skeleton, time, time, false, [], 1, 0 /* setup */, 0 /* mixIn */);
       skeleton.updateWorldTransform(PHYSICS.none);
-      let frameLowest = Infinity;
+      const frame = new Map();
       for (const slot of skeleton.drawOrder) {
         const attachment = slot.bone.active ? slot.getAttachment() : null;
         // Only regions and meshes carry texture; clipping and bounding boxes do not draw.
@@ -255,20 +262,80 @@ export function visibleArtBounds(skeleton, animations, steps = 60) {
           // Spine 4.1 regions take the slot (and carry a sequence); 4.0 regions take the bone.
           attachment.computeWorldVertices('sequence' in attachment ? slot : slot.bone, vertices, 0, 2);
         }
+        let part = parts.get(slot);
+        if (!part) parts.set(slot, part = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity });
+        let lowest = frame.get(slot) ?? Infinity;
         for (let v = 0; v < count; v += 2) {
-          bounds.minX = Math.min(bounds.minX, vertices[v]);
-          bounds.maxX = Math.max(bounds.maxX, vertices[v]);
-          bounds.minY = Math.min(bounds.minY, vertices[v + 1]);
-          frameLowest = Math.min(frameLowest, vertices[v + 1]);
+          part.minX = Math.min(part.minX, vertices[v]);
+          part.maxX = Math.max(part.maxX, vertices[v]);
+          part.minY = Math.min(part.minY, vertices[v + 1]);
+          part.maxY = Math.max(part.maxY, vertices[v + 1]);
+          lowest = Math.min(lowest, vertices[v + 1]);
         }
+        frame.set(slot, lowest);
       }
-      if (Number.isFinite(frameLowest)) lowest.push(frameLowest);
+      frames.push(frame);
     }
   }
   skeleton.setToSetupPose();
+  const framed = framedParts(parts);
+  const bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+  for (const slot of framed) {
+    const part = parts.get(slot);
+    bounds.minX = Math.min(bounds.minX, part.minX);
+    bounds.maxX = Math.max(bounds.maxX, part.maxX);
+    bounds.minY = Math.min(bounds.minY, part.minY);
+    bounds.maxY = Math.max(bounds.maxY, part.maxY);
+  }
+  const lowest = [];
+  for (const frame of frames) {
+    let frameLowest = Infinity;
+    for (const [slot, y] of frame) if (framed.has(slot)) frameLowest = Math.min(frameLowest, y);
+    if (Number.isFinite(frameLowest)) lowest.push(frameLowest);
+  }
   lowest.sort((a, b) => a - b);
   if (lowest.length) bounds.floor = lowest[Math.round((lowest.length - 1) * .8)];
+  // Parts were left out: the skeleton's own bounds would still frame them.
+  if (framed.size < parts.size) bounds.apart = true;
   return bounds;
+}
+
+// The parts (key -> { minX, maxX, minY, maxY }) a camera frames. Some
+// skeletons park the parts of another shot far outside this one instead of
+// hiding them: 卢班希亚「逾矩圣诞」's loop_2 keeps loop's motorbike about
+// 5,600 units to the side of the figure, beyond what the game's camera sees.
+// Parts within half the largest part of one another form a group; the group
+// with the most area is the subject, and a group further from it than the
+// subject's own size is left out. Nearby effects stay.
+export function framedParts(parts) {
+  const entries = [...parts];
+  const keys = new Set(parts.keys());
+  if (entries.length < 2) return keys;
+  const size = box => Math.max(box.maxX - box.minX, box.maxY - box.minY);
+  const gap = (a, b) => Math.max(a.minX - b.maxX, b.minX - a.maxX, a.minY - b.maxY, b.minY - a.maxY, 0);
+  const tolerance = Math.max(...entries.map(([, box]) => size(box))) * .5;
+  const parent = entries.map((_, index) => index);
+  const find = index => parent[index] === index ? index : (parent[index] = find(parent[index]));
+  for (let i = 0; i < entries.length; i++) {
+    for (let j = i + 1; j < entries.length; j++) {
+      if (find(i) !== find(j) && gap(entries[i][1], entries[j][1]) <= tolerance) parent[find(i)] = find(j);
+    }
+  }
+  const groups = new Map();
+  entries.forEach(([key, box], index) => {
+    const root = find(index);
+    const group = groups.get(root) || { keys: [], area: 0, box: { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity } };
+    group.keys.push(key);
+    group.area += (box.maxX - box.minX) * (box.maxY - box.minY);
+    for (const edge of ['minX', 'minY']) group.box[edge] = Math.min(group.box[edge], box[edge]);
+    for (const edge of ['maxX', 'maxY']) group.box[edge] = Math.max(group.box[edge], box[edge]);
+    groups.set(root, group);
+  });
+  if (groups.size < 2) return keys;
+  const subject = [...groups.values()].reduce((best, group) => group.area > best.area ? group : best);
+  const reach = size(subject.box);
+  return new Set([...groups.values()].filter(group => group === subject || gap(group.box, subject.box) <= reach)
+    .flatMap(group => group.keys));
 }
 
 // Drop empty floor and side margins so the figure meets the rail's bottom
@@ -299,13 +366,17 @@ export function configureViewports(player, animations, mode, presentation, extra
     if (configured && [configured.x, configured.y, configured.width, configured.height].every(Number.isFinite) &&
         configured.width > 0 && configured.height > 0) {
       box = { ...configured };
-    } else {
+    }
+    const art = visibleArtBounds(player.skeleton, [animation, motion, ...extra]);
+    if (!box && art.apart) {
+      // The skeleton's bounds would include the parts parked out of shot.
+      box = { x: art.minX, y: art.minY, width: art.maxX - art.minX, height: art.maxY - art.minY };
+    } else if (!box) {
       // Keep the complete bounds of this one selected action. A median taken
       // across unrelated cuts changes its intended scale and camera position.
       box = {};
       player.calculateAnimationViewport(animation, box);
     }
-    const art = visibleArtBounds(player.skeleton, [animation, motion, ...extra]);
     // Skill loops come from cutscene skeletons, often cut off below the waist:
     // stand them on the floor they keep most of the time. Portraits are whole
     // figures, and their floor must also hold the motion reaction's lowest pose.

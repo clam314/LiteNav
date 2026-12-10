@@ -1,7 +1,7 @@
 import { PREFERENCES_KEY, LEGACY_KEY, ROTATION_CHOICES, displayOf, withDisplay, costumeKey, gameOf, displayChanged,
   availableCharacters, paddedView,
   chooseCharacter, playableAnimations, configureViewports, presentationForCostume,
-  isLoopingSkill, selectSkillAnimation, completeSkin, chooseAnimationVersion, BD2_PC_VERSION, PHYSICS } from './companion-model.js';
+  isLoopingSkill, selectSkillAnimation, completeSkin, chooseAnimationVersion, versionedAnimations, BD2_PC_VERSION, PHYSICS } from './companion-model.js';
 import { createCompanionStage } from './companion-stage.js';
 import { LOCAL_FALLBACK_CHARACTER, LOCAL_FALLBACK_COMMIT } from './companion-fallback.js';
 import { isExcludedCharacter } from './companion-exclusions.js';
@@ -34,6 +34,19 @@ const datingEntry = () => ({ name: DATING_ACTION, label: '有缘之客' });
 // A menu while the skill display shows a scene: the skills seen last for this
 // costume, or a single entry back to its default skill.
 const skillsBack = () => ({ name: '', label: '技能动作' });
+
+// What the PC switch does to the picture on stage. Only a few costumes have
+// a PC version, and it redraws a few parts of them, so the note says so.
+export function bd2VersionNote(record, pc) {
+  if (gameOf(record?.selection?.character) !== 'bd2' || !Number.isInteger(record?.pcAnimations)) {
+    return '已有 PC 独立客户端版本的服装改用它的动画，其余服装不变。目前只有少数几套有 PC 版，且只换胸部、腰臀等少数部位。';
+  }
+  if (!record.pcAnimations) return '当前画面没有 PC 版动画，开关对它不起作用。目前只有少数几套服装有 PC 版。';
+  // The picture keeps the version it was loaded in until the switch reloads it.
+  if (Boolean(record.bd2Version) !== pc) return pc ? '正在换用 PC 版…' : '正在换回原版…';
+  return pc ? `当前画面已换用 PC 版（${record.pcAnimations} 个动画），只有少数部位与原版不同。`
+    : `当前画面有 PC 版（${record.pcAnimations} 个动画），打开后换用。`;
+}
 
 export function initCompanion() {
   if (currentCompanion) return currentCompanion;
@@ -97,7 +110,7 @@ export function initCompanion() {
       </fieldset>
       <div class="companion-field companion-bd2-version" hidden>
         <label class="companion-voice-row"><span>棕色尘埃2 PC 版动画</span><input class="companion-bd2-pc-switch" type="checkbox" role="switch" aria-label="棕色尘埃2 PC 版动画"></label>
-        <small class="companion-voice-note">已有 PC 独立客户端版本的服装改用它的动画（尺度更大），其余服装不变。</small>
+        <small class="companion-voice-note companion-bd2-note"></small>
       </div>
       <div class="companion-field companion-voice" hidden>
         <label class="companion-voice-row"><span>碧蓝航线语音（日语）</span><input class="companion-voice-switch" type="checkbox" role="switch" aria-label="碧蓝航线语音"></label>
@@ -131,9 +144,10 @@ export function initCompanion() {
   const voiceField = root.querySelector('.companion-voice');
   const voiceSwitch = root.querySelector('.companion-voice-switch');
   const voiceVolume = root.querySelector('.companion-voice-volume');
-  const voiceNote = root.querySelector('.companion-voice-note');
+  const voiceNote = root.querySelector('.companion-voice .companion-voice-note');
   const bd2VersionField = root.querySelector('.companion-bd2-version');
   const bd2PcSwitch = root.querySelector('.companion-bd2-pc-switch');
+  const bd2Note = root.querySelector('.companion-bd2-note');
   const fpsField = root.querySelector('.companion-fps');
   const fpsSwitch = root.querySelector('.companion-fps-switch');
   let live2dFps = readLive2DFps();
@@ -282,6 +296,7 @@ export function initCompanion() {
     voiceField.hidden = !preferences.games.includes('azurlane');
     bd2VersionField.hidden = !preferences.games.includes('bd2');
     bd2PcSwitch.checked = preferences.bd2Pc;
+    bd2Note.textContent = bd2VersionNote(active, preferences.bd2Pc);
     // The games that show Live2D models.
     fpsField.hidden = !preferences.games.some(game => game === 'azurlane' || game === 'destinychild');
     fpsSwitch.checked = live2dFps === 30;
@@ -750,7 +765,11 @@ export function initCompanion() {
               record.player = loadedPlayer;
               const presentation = presentationForCostume(presentations, record.selection.costume);
               const data = loadedPlayer.skeleton.data;
-              if (gameOf(record.selection.character) === 'bd2') chooseAnimationVersion(data, record.bd2Version);
+              if (gameOf(record.selection.character) === 'bd2') {
+                // Told under the PC switch: whether this picture has a PC version at all.
+                record.pcAnimations = versionedAnimations(data, BD2_PC_VERSION);
+                chooseAnimationVersion(data, record.bd2Version);
+              }
               if (record.assetMode === 'dating') {
                 // A scene left between two steps resumes there on its next
                 // visit, also after a reload; another tab's tour counts too.

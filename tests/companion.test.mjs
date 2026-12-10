@@ -16,11 +16,13 @@ import {
   presentationForCostume,
   playableAnimations,
   chooseAnimationVersion,
+  versionedAnimations,
   BD2_PC_VERSION,
   selectSkillAnimation,
   isLoopingSkill,
   configureViewports,
   visibleArtBounds,
+  framedParts,
   trimViewportToArt,
   paddedView,
   placeView,
@@ -171,6 +173,19 @@ test('a Brown Dust 2 skeleton plays one version under the plain names', () => {
     'the skill menu offers each loop once');
   const plain = chooseAnimationVersion({ animations: animations(['idle', 'motion']) }, BD2_PC_VERSION);
   assert.deepEqual(plain.animations.map(animation => animation.name), ['idle', 'motion'], 'a costume without versions is unchanged');
+});
+
+test('the PC switch says whether the picture on stage has a PC version', async () => {
+  const { bd2VersionNote } = await import('../public/companion.js');
+  assert.equal(versionedAnimations(versionedSkeleton(), BD2_PC_VERSION), 5, 'cut_A, loop, loop_2, idle1 and motion1_35');
+  assert.equal(versionedAnimations({ animations: animations(['idle', 'motion']) }, BD2_PC_VERSION), 0);
+  const stage = (pcAnimations, bd2Version, character = { id: '0614' }) => ({ selection: { character }, pcAnimations, bd2Version });
+  assert.match(bd2VersionNote(null, true), /少数几套/, 'before a Brown Dust 2 picture loads');
+  assert.match(bd2VersionNote(stage(0, null), true), /没有 PC 版动画/);
+  assert.match(bd2VersionNote(stage(4, 'v3'), true), /已换用 PC 版（4 个动画）/);
+  assert.match(bd2VersionNote(stage(4, null), false), /有 PC 版（4 个动画），打开后换用/);
+  assert.equal(bd2VersionNote(stage(4, null), true), '正在换用 PC 版…', 'until the switch has reloaded the picture');
+  assert.match(bd2VersionNote(stage(0, null, { game: 'nikke' }), true), /少数几套/, 'another game on stage');
 });
 
 test('the PC version is off until chosen, and kept as a boolean', () => {
@@ -432,7 +447,35 @@ test('visible artwork bounds ignore transparent and non-drawing attachments acro
     ],
   });
   const animation = { duration: 2, apply(target, time) { clock.value = -100 - time * 50; } };
-  assert.deepEqual(visibleArtBounds(skeleton, [animation, null]), { minX: 0, maxX: 20, minY: -240, floor: -160 });
+  assert.deepEqual(visibleArtBounds(skeleton, [animation, null]), { minX: 0, maxX: 20, minY: -240, maxY: 0, floor: -160 });
+});
+
+// A slot whose region spans the given box in every frame.
+function boxSlot(minX, minY, maxX, maxY) {
+  const attachment = { region: {}, color: { a: 1 }, computeWorldVertices(slot, out) { out.set([minX, minY, maxX, minY, maxX, maxY, minX, maxY]); } };
+  return { bone: { active: true }, color: { a: 1 }, getAttachment: () => attachment };
+}
+
+test('parts parked far outside the shot are not framed; nearby effects are', () => {
+  const box = (minX, minY, maxX, maxY) => ({ minX, minY, maxX, maxY });
+  // 卢班希亚「逾矩圣诞」's loop_2: the figure near the origin, loop's motorbike parked about 5,600 units aside.
+  const parts = new Map([['body', box(-300, -900, 300, 1000)], ['arm', box(200, 0, 600, 500)],
+    ['spark', box(900, 200, 1100, 400)], ['bike', box(6200, -1350, 6700, -120)], ['wheel', box(6000, -1000, 6300, -600)]]);
+  assert.deepEqual([...framedParts(parts)], ['body', 'arm', 'spark'], 'an effect beside the figure stays, the parked bike leaves');
+  assert.equal(framedParts(new Map([['a', box(0, 0, 10, 10)], ['b', box(5000, 0, 5010, 10)]])).size, 1);
+  const together = new Map([['a', box(0, 0, 100, 100)], ['b', box(120, 0, 220, 100)]]);
+  assert.equal(framedParts(together).size, 2);
+
+  const skeleton = stillSkeleton({ drawOrder: [boxSlot(-300, -900, 300, 1000), boxSlot(6200, -1350, 6700, -120)] });
+  const loop = { name: 'loop_2', duration: 1, apply() {} };
+  const art = visibleArtBounds(skeleton, [loop]);
+  assert.deepEqual([art.minX, art.maxX, art.minY, art.maxY, art.apart], [-300, 300, -900, 1000, true]);
+  const viewport = { padLeft: 0, padRight: 0, padTop: 0, padBottom: 0, animations: {} };
+  const player = { skeleton, config: { viewport },
+    calculateAnimationViewport(animation, target) { Object.assign(target, { x: -300, y: -1350, width: 7000, height: 2350 }); } };
+  configureViewports(player, [loop], 'skill');
+  assert.deepEqual(viewport.animations.loop_2, { x: -300, y: -900, width: 600, height: 1900, padBottom: 0 },
+    'the camera frames the figure rather than the skeleton bounds');
 });
 
 test('a skill loop stands on the floor its swinging hem keeps most of the time; a portrait on its lowest pose', () => {
