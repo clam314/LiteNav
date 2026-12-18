@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-10T01:15:11+00:00",
+ "generatedAt": "2026-12-18T06:02:33+00:00",
  "source": "Brown-Dust-2-Asset@32fe9481f230",
  "commit": "32fe9481f230",
  "characters": [
@@ -1472,7 +1472,7 @@
      "bg": null
     },
     {
-     "label": "服装 92",
+     "label": "奇迹馈赠",
      "idle": {
       "skeleton": "spine/char/char004292/char004292.skel",
       "atlas": "spine/char/char004292/char004292.atlas",
@@ -3243,7 +3243,7 @@
      "bg": null
     },
     {
-     "label": "服装 02",
+     "label": "禁忌圣诞",
      "idle": {
       "skeleton": "spine/char/char068002/char068002.skel",
       "atlas": "spine/char/char068002/char068002.atlas",
@@ -3714,5 +3714,5 @@
    ]
   }
  ],
- "names": "bruhnn/BD2ModManager@da3531ddfda7"
+ "names": "bruhnn/BD2ModManager@4c65b547284f"
 }
