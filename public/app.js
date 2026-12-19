@@ -389,20 +389,22 @@ function serviceMarkup(link) {
   const latency = state.latencyMs == null ? '—' : Math.round(state.latencyMs) + ' ms';
   let detail = state.message || '等待首次检测';
   if (status === 'online') detail = '响应 ' + latency;
-  if (status === 'offline' || status === 'degraded') detail = '连续 ' + (state.consecutiveFailures || 1) + ' 次未响应' + (status === 'degraded' ? '，正在确认' : '');
+  // The badge already says 待确认 while it is being confirmed.
+  if (status === 'offline' || status === 'degraded') detail = '连续 ' + (state.consecutiveFailures || 1) + ' 次未响应';
   const lastChecked = state.lastChecked ? new Date(typeof state.lastChecked === 'number' && state.lastChecked < 1e12 ? state.lastChecked * 1000 : state.lastChecked).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '尚未检测';
+  // 描述 and 容器备注 share one line; the card's title shows both in full.
+  const host = link.container ? (link.server ? link.server + ' / ' : '') + link.container : '';
+  const note = [link.description, host].filter(Boolean).join(' · ');
+  const action = (name, label, glyph, extra = '') => '<button class="icon-button' + extra + '" data-action="' + name + '" data-id="' + esc(link.id) + '" aria-label="' + label + ' ' + esc(link.name) + '" title="' + label + '">' + icon(glyph, 15) + '</button>';
   return '<article class="service-card ' + (status === 'offline' ? 'has-error' : '') + (editMode ? ' is-sortable' : '') + '" data-service="' + esc(link.id) + '"' + (editMode ? ' draggable="true" data-drag-kind="service" data-resource="' + esc(link.id) + '"' : '') + '><header class="service-card-header">' +
-    '<a class="service-identity" data-link-id="' + esc(link.id) + '"' + (editMode ? ' draggable="false"' : '') + ' href="' + esc(link.url) + '"' + linkTarget() + '>' + linkIcon(link) + '<span class="service-copy"><h3>' + esc(link.name) + '</h3><span class="site-domain">' + esc(domain(link.url)) + '</span></span></a>' +
+    '<a class="service-identity" data-link-id="' + esc(link.id) + '"' + (editMode ? ' draggable="false"' : '') + ' href="' + esc(link.url) + '"' + linkTarget() + ' title="' + esc(link.name) + '\n' + esc(link.url) + '">' + linkIcon(link) + '<span class="service-copy"><h3>' + esc(link.name) + '</h3><span class="site-domain">' + esc(domain(link.url)) + '</span></span></a>' +
     '<span class="status-badge ' + status + '">' + statusLabels[status] + '</span></header>' +
-    (link.description ? '<p class="service-description">' + esc(link.description) + '</p>' : '') +
-    '<div class="service-details"><p>' + esc(detail) + '</p><div class="service-meta">最近检测：' + esc(lastChecked) + '</div>' +
-    (link.container ? '<div class="service-meta container-meta" title="' + esc((link.server ? link.server + ' / ' : '') + link.container) + '"><span>容器</span><span>' + esc((link.server ? link.server + ' / ' : '') + link.container) + '</span></div>' : '') +
-    '</div>' +
-    '<div class="service-actions"><button class="btn btn-ghost" data-action="edit-link" data-id="' + esc(link.id) + '">' + icon('settings', 15) + '配置</button>' +
-    (link.monitorEnabled ? '<button class="btn btn-secondary" data-action="check-service" data-id="' + esc(link.id) + '">' + icon('refresh', 15) + '检测</button>' +
-      '<button class="icon-button" data-action="toggle-monitor" data-id="' + esc(link.id) + '" aria-label="暂停监控 ' + esc(link.name) + '" title="暂停监控">' + icon('pause', 15) + '</button>'
-      : '<button class="btn btn-secondary" data-action="enable-monitor" data-id="' + esc(link.id) + '">' + icon('play', 14) + '启用监控</button>') +
-    '<button class="icon-button danger" data-action="delete-link" data-id="' + esc(link.id) + '" aria-label="删除服务 ' + esc(link.name) + '" title="删除服务">' + icon('trash', 15) + '</button></div></article>';
+    (note ? '<p class="service-description" title="' + esc([link.description, host && '容器：' + host].filter(Boolean).join('\n')) + '">' + esc(note) + '</p>' : '') +
+    // When it was last checked is in the tooltip: a card has no room for it beside the actions.
+    '<footer class="service-footer"><p class="service-details" title="' + esc(detail + '\n最近检测：' + lastChecked) + '">' + esc(detail) + '</p>' +
+    '<div class="service-actions">' +
+    (link.monitorEnabled ? action('check-service', '立即检测', 'refresh') + action('toggle-monitor', '暂停监控', 'pause') : action('enable-monitor', '启用监控', 'play')) +
+    action('edit-link', '配置', 'settings') + action('delete-link', '删除服务', 'trash', ' danger') + '</div></footer></article>';
 }
 
 function servicesMarkup() {

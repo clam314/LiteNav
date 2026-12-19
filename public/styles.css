@@ -330,15 +330,16 @@ input, select, textarea { min-width: 0; }
 .service-toolbar { min-height: 38px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .service-toolbar > div { display: flex; align-items: center; gap: 10px; }
 .service-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: 12px; }
-.service-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.service-card { min-width: 0; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
-.service-card.offline { border-color: var(--danger-line); }
-.service-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.service-identity { min-width: 0; display: flex; align-items: center; gap: 11px; }
-.service-identity .brand-icon { width: 30px; height: 30px; }
+/* Compact cards: as many columns as fit, so a long list of services stays on one screen. */
+.service-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(256px, 100%), 1fr)); gap: 12px; align-items: stretch; }
+.service-card { min-width: 0; padding: 11px 12px 8px 13px; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.service-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.service-identity { min-width: 0; display: flex; align-items: center; gap: 10px; border-radius: 6px; }
+.service-identity:hover h3 { color: var(--blue); }
+.service-identity .brand-icon { width: 26px; height: 26px; }
 .service-copy { min-width: 0; }
-.service-copy h3 { overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-size: 15px; line-height: 21px; font-weight: 600; white-space: nowrap; }
-.service-copy p, .service-copy .site-domain { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.service-copy h3 { overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-size: 14px; line-height: 19px; font-weight: 600; white-space: nowrap; transition: color .15s; }
+.service-copy p, .service-copy .site-domain { display: block; color: var(--muted); font-size: 11.5px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status-badge { min-height: 23px; padding: 3px 7px; display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; border-radius: 5px; color: var(--muted); background: var(--surface-raised); font-size: 11px; line-height: 17px; font-weight: 500; white-space: nowrap; }
 .status-badge::before { content: ""; width: 5px; height: 5px; flex-shrink: 0; border-radius: 50%; background: currentColor; }
 .status-badge.online { color: var(--success); background: var(--success-soft); }
@@ -347,18 +348,21 @@ input, select, textarea { min-width: 0; }
 .status-badge.unknown, .status-badge.disabled { color: var(--muted); background: var(--surface-raised); }
 .status-badge.checking { color: var(--blue); background: var(--blue-soft); }
 .status-badge.checking::before { animation: status-pulse 1s ease-in-out infinite; }
-.service-details { margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--line-soft); }
-.service-description { margin-top: 12px; color: var(--muted); font-size: 13px; line-height: 1.6; }
-.container-meta > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.service-description { margin: 6px 0 0 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; line-height: 17px; }
+.service-footer { margin-top: auto; padding-top: 9px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.service-details { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.has-error .service-details { color: var(--danger); }
 .service-config-fields { display: grid; gap: 14px; }
 .service-advanced summary { color: var(--muted); font-size: 12px; }
 .service-advanced[open] summary { margin-bottom: 12px; }
-.service-meta { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 12px; line-height: 21px; }
-.service-meta + .service-meta { margin-top: 5px; }
-.service-meta strong { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
-.service-actions { margin-top: 14px; display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
-.service-actions .btn { min-height: 30px; padding: 5px 10px; font-size: 12px; }
-.service-actions .icon-button:first-of-type { margin-left: auto; }
+.service-actions { flex: 0 0 auto; margin: 0 -4px 0 auto; display: flex; align-items: center; gap: 0; }
+.service-actions .icon-button { width: 26px; height: 26px; padding: 5px; }
+.service-actions .icon-button svg { width: 15px; height: 15px; }
+/* Where the pointer can hover, the actions stay quiet until the card is in use. */
+@media (hover: hover) {
+  .service-actions { opacity: .5; transition: opacity .15s; }
+  .service-card:hover .service-actions, .service-card:focus-within .service-actions { opacity: 1; }
+}
 .empty-state { grid-column: 1 / -1; padding: 42px 24px; text-align: center; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .empty-state > svg { width: 32px; height: 32px; margin: 0 auto 13px; color: var(--subtle); }
 .empty-state h2, .empty-state h3, .empty-state .focus { margin-bottom: 7px; color: var(--ink); font-size: 16px; font-weight: 600; }
@@ -453,9 +457,6 @@ input, select, textarea { min-width: 0; }
 .footer-divider { width: 1px; height: 15px; background: var(--line); }
 #service-alert:empty { display: none; }
 .service-card.has-error { border-color: var(--danger-line); }
-.service-details > p { margin-bottom: 6px; font-size: 13px; }
-.service-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
-.service-actions > .icon-button { margin-left: auto; }
 .settings-form .field-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .category-settings-name { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
 .category-settings-name > svg { color: var(--muted); }
@@ -553,10 +554,9 @@ input, select, textarea { min-width: 0; }
   .page-content { padding: 18px 20px 24px; }
   .topbar { padding-left: 20px; padding-right: 20px; }
   .favorites-grid { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
-  .directory-columns, .service-grid, .loading-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .directory-columns, .loading-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .alert-pill { margin-right: 0; }
   .topbar-actions { gap: 8px; }
-  .service-card-header { gap: 8px; }
 }
 @media (max-width: 719px) {
   .link-check-head { flex-direction: column; align-items: stretch; }
@@ -587,7 +587,8 @@ input, select, textarea { min-width: 0; }
   .shortcut { gap: 8px; padding: 7px 5px; }
   .shortcut .brand-icon { width: 23px; height: 23px; }
   .shortcut-name { font-size: 12px; line-height: 16px; }
-  .directory-columns, .service-grid, .loading-columns { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .directory-columns, .loading-columns { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .service-grid { gap: 10px; }
   .category-card { padding-left: 12px; padding-right: 12px; }
   .category-title h3 { font-size: 14px; }
   .link-grid { column-gap: 9px; }
@@ -595,7 +596,7 @@ input, select, textarea { min-width: 0; }
   .site-name { font-size: 12px; }
   .site-domain { font-size: 10px; }
   .service-toolbar { flex-wrap: wrap; }
-  .service-card { padding: 16px; }
+  .service-toolbar > div { min-width: 0; flex-wrap: wrap; gap: 6px; }
   .service-summary { gap: 9px; }
   .settings-card { padding: 16px; }
   .setting-row { gap: 12px; }
