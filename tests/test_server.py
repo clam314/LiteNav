@@ -19,6 +19,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import quote
 
 import server
 
@@ -928,6 +929,89 @@ class LinkStatusCase(unittest.TestCase):
         self.assertFalse(server.moved_elsewhere("https://www.bbc.co.uk/", "https://news.bbc.co.uk/"))
         self.assertFalse(server.moved_elsewhere("https://a.com/", "https://sso.b.com/"))
         self.assertTrue(server.moved_elsewhere("https://old.com/", "https://new.com/home"))
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + bytes(24)
+
+
+class IconSite(BaseHTTPRequestHandler):
+    """A site's icons in the states /api/icon tells apart."""
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        routes = {
+            "/icon.png": (200, PNG),
+            "/favicon.ico": (200, b"\x00\x00\x01\x00" + bytes(12)),
+            "/logo.svg": (200, b'<svg xmlns="http://www.w3.org/2000/svg"/>'),
+            "/spa": (200, b"<!doctype html><html><body>app</body></html>"),
+            "/big.png": (200, PNG + bytes(server.ICON_LIMIT)),
+            "/busy": (503, b""),
+        }
+        status, body = routes.get(self.path, (404, b""))
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class IconCase(DataFixture):
+    request = HTTPCase.request
+
+    def setUp(self):
+        super().setUp()
+        self.app = server.AppServer(("127.0.0.1", 0), self.store, self.directory)
+        threading.Thread(target=self.app.serve_forever, daemon=True).start()
+        self.base = "http://127.0.0.1:" + str(self.app.server_port)
+        self.site = ThreadingHTTPServer(("127.0.0.1", 0), IconSite)
+        threading.Thread(target=self.site.serve_forever, daemon=True).start()
+        self.site_base = "http://127.0.0.1:%d" % self.site.server_port
+        value = self.store.state()
+        value["links"][1]["url"] = self.site_base + "/"
+        self.store.save(value)
+
+    def tearDown(self):
+        for running in (self.site, self.app):
+            running.shutdown()
+            running.server_close()
+        self.app.monitor.close()
+        self.app.link_checker.close()
+        super().tearDown()
+
+    def icon(self, url):
+        return self.request("/api/icon?url=" + quote(url, safe=""))
+
+    def test_fetch_icon_states(self):
+        self.assertEqual(server.fetch_icon(self.site_base + "/icon.png"), ("ok", "image/png", PNG))
+        self.assertEqual(server.fetch_icon(self.site_base + "/favicon.ico")[:2], ("ok", "image/x-icon"))
+        for path, expected in (("/logo.svg", "skip"), ("/big.png", "skip"), ("/spa", "gone"), ("/missing", "gone"), ("/busy", "unreachable")):
+            with self.subTest(path=path):
+                self.assertEqual(server.fetch_icon(self.site_base + path)[0], expected)
+        with patch("server.urlopen", side_effect=URLError(TimeoutError("timed out"))):
+            self.assertEqual(server.fetch_icon("https://example.org/favicon.ico")[0], "unreachable")
+
+    def test_icon_endpoint_serves_saved_sites_only(self):
+        status, body = self.icon(self.site_base + "/icon.png")
+        self.assertEqual((status, body), (200, PNG))
+        with urlopen(self.base + "/api/icon?url=" + quote(self.site_base + "/icon.png", safe=""), timeout=2) as response:
+            self.assertEqual(response.headers["Content-Type"], "image/png")
+            self.assertIn("sandbox", response.headers["Content-Security-Policy"])
+        self.assertEqual(json.loads(self.icon(self.site_base + "/missing")[1])["icon"], "gone")
+        self.assertEqual(json.loads(self.icon(self.site_base + "/logo.svg")[1])["icon"], "skip")
+        self.assertEqual(self.icon(self.site_base + "/busy")[0], 502)
+        # Not a saved site's host: the server is no open proxy.
+        self.assertEqual(self.icon("http://localhost:%d/icon.png" % self.site.server_port)[0], 403)
+        self.assertEqual(self.icon("file:///etc/passwd")[0], 400)
+        self.assertEqual(self.icon("http://user:secret@127.0.0.1/icon.png")[0], 400)
+
+    def test_icon_hosts_cover_icons_trash_and_read_later(self):
+        hosts = server.icon_hosts({
+            "links": [{"url": "https://a.com/", "icon": "https://cdn.a.com/i.png"}, {"url": "http://nas.home:5000", "icon": "server"}],
+            "trash": [{"link": {"url": "https://old.org/"}}],
+            "readLater": [{"url": "https://read.net/post", "icon": "data:image/png;base64,AA=="}],
+        })
+        self.assertEqual(hosts, {"a.com", "cdn.a.com", "nas.home", "old.org", "read.net"})
 
 
 class LinkCheckCase(DataFixture):

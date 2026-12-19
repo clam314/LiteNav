@@ -1,4 +1,5 @@
 import { faviconByName } from './icon-cache.js';
+import { keptIcon, goneIcon, wantIcon } from './icon-store.js';
 
 const paths = {
   compass: '<circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/>',
@@ -120,21 +121,39 @@ export function brandIcon(slug, name = '', className = '', siteUrl = '') {
   }
   // A picture the page inlined (checked when it was saved).
   if (/^data:image\//i.test(source)) url = source;
-  let fallback = '';
+  let siteIcon = '';
+  let browserIcon = '';
   if (siteUrl && (url === '/icons/link.svg' || /^(?:https?:\/\/|data:)/i.test(url))) {
     const site = httpUrl(siteUrl);
     if (site) {
       const rootIcon = new URL('/favicon.ico', site).href;
       if (url === '/icons/link.svg') url = rootIcon;
-      else if (url !== rootIcon) fallback = ` data-site-icon="${escapeAttribute(rootIcon)}"`;
+      else if (url !== rootIcon) siteIcon = rootIcon;
       // In the Chrome extension, the browser's own copy of the site's icon
       // comes last: it is there offline for sites visited before.
-      if (browserFavicons) fallback += ` data-browser-icon="${escapeAttribute('/_favicon/?pageUrl=' + encodeURIComponent(site.href) + '&size=64')}"`;
+      if (browserFavicons) browserIcon = '/_favicon/?pageUrl=' + encodeURIComponent(site.href) + '&size=64';
     }
   }
+  // A remote icon's picture kept in this browser shows without asking the
+  // site again; one the site said it does not have gives way to the next.
+  const chain = [url, siteIcon].filter(Boolean);
+  let src = '';
+  let next = '';
+  for (const [index, address] of chain.entries()) {
+    if (/^https?:\/\//i.test(address)) {
+      wantIcon(address);
+      if (keptIcon(address)) { src = keptIcon(address); break; }
+      if (goneIcon(address)) continue;
+    }
+    src = address;
+    next = chain[index + 1] || '';
+    break;
+  }
+  if (!src) [src, browserIcon] = [browserIcon || '/icons/link.svg', ''];
+  const fallback = (next ? ` data-site-icon="${escapeAttribute(next)}"` : '') + (browserIcon ? ` data-browser-icon="${escapeAttribute(browserIcon)}"` : '');
   const lightBackplate = ['github', 'midjourney', 'docker hub'].includes(String(name).trim().toLowerCase()) ? 'on-light' : '';
   const classes = escapeAttribute(`brand-icon ${className} ${lightBackplate}`.trim());
-  return `<img src="${escapeAttribute(url)}"${fallback} alt="" class="${classes}" loading="lazy">`;
+  return `<img src="${escapeAttribute(src)}"${fallback} alt="" class="${classes}" loading="lazy">`;
 }
 
 const browserFavicons = globalThis.location?.protocol === 'chrome-extension:';

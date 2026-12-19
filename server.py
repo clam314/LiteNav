@@ -29,7 +29,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qs, unquote, urljoin, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
@@ -1072,6 +1072,63 @@ def metadata(url: str, categories: list[dict], remote: bool = True, page: bool =
     return result
 
 
+ICON_LIMIT = 512 * 1024
+
+
+def icon_hosts(state: dict) -> set[str]:
+    """Hosts the page may fetch icons from through the server: those of saved
+    sites (回收站 and 稍后读 too) and of their icons. Anything else is refused."""
+    items = list(state.get("links") or []) + list(state.get("readLater") or [])
+    items += [entry.get("link") or {} for entry in state.get("trash") or [] if isinstance(entry, dict)]
+    hosts = set()
+    for item in items:
+        for value in (item.get("url"), item.get("icon")):
+            if isinstance(value, str) and value.lower().startswith(("http://", "https://")):
+                host = urlsplit(value).hostname
+                if host:
+                    hosts.add(host.lower())
+    return hosts
+
+
+def picture_type(data: bytes) -> str:
+    """A raster picture's type from its first bytes, "svg", or "" when it is no picture."""
+    if data.startswith(b"\x89PNG"):
+        return "image/png"
+    if data.startswith(b"\x00\x00\x01\x00"):
+        return "image/x-icon"
+    if data.startswith(b"GIF8"):
+        return "image/gif"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    head = data[:512].decode("utf-8", "replace").lower()
+    return "svg" if "<svg" in head and "<html" not in head else ""
+
+
+def fetch_icon(url: str, timeout: float = 6) -> tuple[str, str, bytes]:
+    """A site icon's picture for the page to keep: ("ok", type, bytes); "gone"
+    when the site has no such picture; "skip" for SVG (kept by the browser's
+    cache only) and oversized pictures; "unreachable" to ask again later."""
+    request = Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; LiteNav/1.0)", "Accept": "image/*"})
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            data = response.read(ICON_LIMIT + 1)
+    except HTTPError as error:
+        error.close()
+        return ("unreachable" if error.code in (408, 429) or error.code >= 500 else "gone"), "", b""
+    except (OSError, URLError, ValueError, TimeoutError):
+        return "unreachable", "", b""
+    if len(data) > ICON_LIMIT:
+        return "skip", "", b""
+    mime = picture_type(data)
+    if mime == "svg":
+        return "skip", "", b""
+    if not mime:
+        return "gone", "", b""
+    return "ok", mime, data
+
+
 def compressible(mime: str) -> bool:
     return mime.startswith(("text/", "application/json", "image/svg+xml"))
 
@@ -1236,6 +1293,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response({"job": self.server.link_checker.status(), "results": self.server.store.link_checks()})
             elif path == "/api/backups":
                 self.json_response({"backups": self.server.store.backups()})
+            elif path == "/api/icon":
+                self.icon_response(parse_qs(urlsplit(self.path).query).get("url", [""])[0])
             elif path.startswith("/api/backups/"):
                 backup_id = path.removeprefix("/api/backups/")
                 content = self.server.store.read_backup(backup_id)
@@ -1310,6 +1369,29 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             LOG.exception("Request failed")
             self.json_response({"error": "请求处理失败，请稍后重试"}, 500)
+
+    def icon_response(self, url: str):
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
+            raise APIError("图标地址不正确")
+        if parts.hostname.lower() not in icon_hosts(self.server.store.state()):
+            raise APIError("只能读取已保存网址的图标", 403)
+        status, mime, data = fetch_icon(url)
+        if status == "gone":
+            self.json_response({"error": "网站没有这个图标", "icon": "gone"}, 404)
+        elif status == "skip":
+            self.json_response({"error": "这个图标留给浏览器缓存", "icon": "skip"}, 415)
+        elif status != "ok":
+            self.json_response({"error": "暂时无法读取图标"}, 502)
+        else:
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "private, max-age=86400")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
+            self.end_headers()
+            self.write_body(data)
 
     def serve_static(self, path: str):
         relative = unquote(path).lstrip("/") or "index.html"

@@ -10,6 +10,7 @@ import { markPersonalEdit } from './personal-sync.js';
 import { createUsageStore, recentIds, byUse, USAGE_KEY } from './usage.js';
 import { addReadLater, pruneReadLater, readLaterLeft } from './read-later.js';
 import { dataIcon, DATA_ICON_LIMIT } from './state-model.js';
+import { loadIcons, setIconFetcher, siteIconFetcher, serverIconFetcher } from './icon-store.js';
 
 initCompanion();
 
@@ -2017,12 +2018,26 @@ onBackendChange((what) => {
   api('/api/state').then((latest) => { if (latest.revision !== config.revision) { config = latest; applyDisplaySettings(); if (view !== 'tools') render(); } }).catch(() => {});
 });
 
+// Read while the configuration loads: kept icon pictures show from the first draw.
+const iconsLoaded = loadIcons();
+
+// Where the pictures of remote icons come from. The extension reads other
+// sites itself, but only with access to websites; without it the browser's
+// own cache still keeps the icons that sites let it keep.
+function iconFetcher() {
+  if (backendMode !== 'extension') return serverIconFetcher();
+  const direct = siteIconFetcher();
+  return async (url) => (await hasPermission('network')) ? direct(url) : null;
+}
+
 async function boot() {
   try {
     config = await api('/api/state');
     usage = await usageStore.load().catch(() => ({}));
     health = await api('/api/health').catch(() => ({ services: {} }));
     linkCheck = await api('/api/link-check').catch(() => linkCheck);
+    await iconsLoaded;
+    setIconFetcher(iconFetcher());
     route();
     if (linkCheck.job?.running) refreshLinkCheck().catch(() => {});
     pullSync();
