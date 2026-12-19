@@ -171,18 +171,39 @@ function updateAlertMarkup() {
   return updateStatus?.available ? '<button class="update-pill" data-action="show-update" aria-label="有新版本 ' + esc(updateStatus.latest.version) + '，查看">' + icon('download', 15) + '<span>新版本 ' + esc(updateStatus.latest.version) + '</span></button>' : '';
 }
 
+// 网址目录 comes after the pages in the sidebar, so however many categories
+// there are, 服务集 and the rest stay on screen; and it folds away. Until
+// folded or unfolded on this computer, it starts folded once there are more
+// than NAV_CATEGORIES_SHOWN.
+const NAV_CATEGORIES_KEY = 'litenav.navCategories';
+const NAV_CATEGORIES_SHOWN = 8;
+function navCategoriesOpen(count) {
+  let choice = null;
+  try { choice = localStorage.getItem(NAV_CATEGORIES_KEY); } catch { /* Storage blocked. */ }
+  return choice ? choice === 'open' : count <= NAV_CATEGORIES_SHOWN;
+}
+
+function toggleNavCategories(button) {
+  const open = button.getAttribute('aria-expanded') !== 'true';
+  try { localStorage.setItem(NAV_CATEGORIES_KEY, open ? 'open' : 'closed'); } catch { /* Lasts until the page draws again. */ }
+  button.setAttribute('aria-expanded', String(open));
+  button.title = (open ? '收起' : '展开') + '网址目录';
+  document.getElementById('nav-categories').hidden = !open;
+}
+
 function sidebarMarkup() {
   const categories = directoryCategories();
+  const open = navCategoriesOpen(categories.length);
   return [
     '<aside class="sidebar"><a href="#home" class="brand" aria-label="轻航首页"><span class="brand-mark">' + icon('sparkles', 32) + '</span><span class="brand-name">轻航</span></a>',
     '<nav class="sidebar-nav" aria-label="页面目录"><a href="#home" class="nav-item ' + (view === 'home' && !activeCategory ? 'active' : '') + '">' + icon('home') + '<span>常用</span></a>',
-    '<div class="nav-section-label">网址目录</div>',
-    categories.map((category) => '<a href="#category-' + encodeURIComponent(category.id) + '" draggable="true" data-drag-kind="category" data-resource="' + esc(category.id) + '" title="拖动调整分类顺序" class="nav-item ' + (view === 'home' && activeCategory === category.id ? 'active' : '') + '">' + icon(category.icon || 'folder') + '<span>' + esc(category.name) + '</span></a>').join(''),
-    '<div class="nav-divider"></div><a href="#services" class="nav-item ' + (view === 'services' ? 'active' : '') + '">' + icon('server') + '<span>服务集</span></a>',
+    '<a href="#services" class="nav-item ' + (view === 'services' ? 'active' : '') + '">' + icon('server') + '<span>服务集</span></a>',
     '<a href="#later" class="nav-item ' + (view === 'later' ? 'active' : '') + '">' + icon('bookmark') + '<span>稍后读</span>' + (readLaterEntries().length ? '<span class="nav-count">' + readLaterEntries().length + '</span>' : '') + '</a>',
     '<a href="#tools" class="nav-item ' + (view === 'tools' ? 'active' : '') + '">' + icon('toolbox') + '<span>工具箱</span></a>',
     '<a href="#archive" class="nav-item ' + (view === 'archive' ? 'active' : '') + '">' + icon('archive') + '<span>杂物库</span></a>',
-    '<a href="#trash" class="nav-item ' + (view === 'trash' ? 'active' : '') + '">' + icon('trash') + '<span>回收站</span>' + (config.trash?.length ? '<span class="nav-count">' + config.trash.length + '</span>' : '') + '</a></nav>',
+    '<a href="#trash" class="nav-item ' + (view === 'trash' ? 'active' : '') + '">' + icon('trash') + '<span>回收站</span>' + (config.trash?.length ? '<span class="nav-count">' + config.trash.length + '</span>' : '') + '</a>',
+    categories.length ? '<div class="nav-divider"></div><button type="button" class="nav-group-toggle" data-action="toggle-nav-categories" aria-expanded="' + open + '" aria-controls="nav-categories" title="' + (open ? '收起' : '展开') + '网址目录"><span class="nav-group-label">网址目录</span><span class="nav-group-count">' + categories.length + '</span>' + icon('chevron-right', 14) + '</button>' : '',
+    '<div class="nav-group" id="nav-categories"' + (open ? '' : ' hidden') + '>' + categories.map((category) => '<a href="#category-' + encodeURIComponent(category.id) + '" draggable="true" data-drag-kind="category" data-resource="' + esc(category.id) + '" title="' + esc(category.name) + '（拖动调整分类顺序）" class="nav-item nav-sub-item ' + (view === 'home' && activeCategory === category.id ? 'active' : '') + '">' + icon(category.icon || 'folder', 17) + '<span>' + esc(category.name) + '</span></a>').join('') + '</div></nav>',
     '<div class="sidebar-bottom"><a href="#settings" class="nav-item ' + (view === 'settings' ? 'active' : '') + '">' + icon('settings') + '<span>设置</span></a></div></aside>',
   ].join('');
 }
@@ -1108,6 +1129,7 @@ async function handleAction(button) {
     case 'edit-link': openLinkDialog({ id }); break;
     case 'close-dialog': currentDialog?.close(); break;
     case 'toggle-edit': editMode = !editMode; render(); break;
+    case 'toggle-nav-categories': toggleNavCategories(button); break;
     case 'unpin':
       await mutate((state) => { const item = state.links.find((link) => link.id === id); if (item) item.pinned = false; });
       toast('已移出常用，原入口仍然保留', { label: '撤销', run: () => mutate((state) => {

@@ -138,6 +138,19 @@ input, select, textarea { min-width: 0; }
 .brand-name { font-size: 23px; font-weight: 700; letter-spacing: .02em; }
 .sidebar-nav { padding: 5px 10px; overflow-y: auto; scrollbar-width: thin; }
 .nav-section-label { margin: 20px 16px 8px; color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: .025em; }
+/* 网址目录: a header that folds the categories away, which sit as shorter sub-rows. */
+.nav-group-toggle {
+  width: 100%; margin: 14px 0 2px; padding: 6px 12px 6px 16px; display: flex; align-items: center; gap: 6px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: .025em; text-align: left;
+  transition: background-color .15s, color .15s;
+}
+.nav-group-toggle:hover { color: var(--text); background: var(--surface-hover); }
+.nav-divider + .nav-group-toggle { margin-top: 0; }
+.nav-group-count { min-width: 18px; padding: 0 5px; border-radius: 999px; background: rgb(var(--tint) / 6%); font-size: 11px; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+.nav-group-toggle svg { width: 14px; height: 14px; margin-left: auto; transition: transform .15s; }
+.nav-group-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.nav-item.nav-sub-item { min-height: 34px; margin: 1px 0; padding: 6px 16px; gap: 12px; font-size: 13px; }
+.nav-item.nav-sub-item svg { width: 17px; height: 17px; }
 .nav-item {
   position: relative; width: 100%; min-height: 42px; margin: 2px 0; padding: 9px 16px;
   display: flex; align-items: center; gap: 13px; border: 0; border-radius: 7px;
@@ -568,6 +581,10 @@ input, select, textarea { min-width: 0; }
   :root { --sidebar-width: 64px; }
   .brand { height: 64px; padding: 0; justify-content: center; }
   .brand-name, .nav-section-label, .nav-item > span, .sidebar-bottom .nav-item > span { display: none; }
+  .nav-group-toggle { padding: 6px; justify-content: center; }
+  .nav-group-label, .nav-group-count { display: none; }
+  .nav-group-toggle svg { margin-left: 0; }
+  .nav-item.nav-sub-item { padding: 8px 10px; justify-content: center; }
   .sidebar-nav { padding: 8px; }
   .nav-item { min-height: 42px; padding: 10px; justify-content: center; }
   .nav-item svg { width: 20px; height: 20px; }
