@@ -682,7 +682,7 @@ input, select, textarea { min-width: 0; }
 .trash-time { flex: 0 0 auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .trash-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
 .recent-section { margin-top: 18px; }
-.section-heading .section-action { margin-left: auto; }
+.section-heading .section-action { margin-left: auto; display: inline-flex; gap: 6px; }
 
 /* 整理: a category's name is a button that renames it. */
 .category-tools { display: inline-flex; gap: 2px; }

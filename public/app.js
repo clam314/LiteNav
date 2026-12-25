@@ -7,7 +7,7 @@ import { api, capabilities, backendMode, onBackendChange, hasPermission, request
 import { serverOrigin } from './sync-server.js';
 import { SCOPE_SECTIONS } from './sync-scope.js';
 import { markPersonalEdit } from './personal-sync.js';
-import { createUsageStore, recentIds, byUse, USAGE_KEY } from './usage.js';
+import { createUsageStore, recentSites, byUse } from './usage.js';
 import { addReadLater, pruneReadLater, readLaterLeft } from './read-later.js';
 import { dataIcon, DATA_ICON_LIMIT } from './state-model.js';
 import { loadIcons, setIconFetcher, siteIconFetcher, serverIconFetcher } from './icon-store.js';
@@ -41,6 +41,7 @@ let updateStatus = null;
 // Opens per site on this browser, for 最近使用 and ordering 常用 by use.
 const usageStore = createUsageStore();
 let usage = {};
+let recentExpanded = false;
 // Where checks are made from, for the texts that explain them.
 const checkSource = backendMode === 'extension' ? '这台电脑的浏览器' : '运行轻航的服务器';
 
@@ -268,16 +269,16 @@ function homeMarkup() {
     '<section class="directory-section"><div class="section-heading">' + icon('link', 23) + '<h2>网址导航</h2></div>' + columnsMarkup(directoryCategories()) + '</section>';
 }
 
-// 最近使用: sites opened lately on this browser that are not in 常用.
-const RECENT_COUNT = 8;
+// 最近使用: sites opened lately on this browser that are not in 常用; 更多 adds
+// the rest after them, so nothing opened is out of reach.
 function recentMarkup() {
   if (editMode || config.settings.showRecent === false) return '';
-  const byId = new Map(config.links.map((link) => [link.id, link]));
-  const recent = recentIds(usage).map((id) => byId.get(id)).filter((link) => link && !link.pinned).slice(0, RECENT_COUNT);
-  if (!recent.length) return '';
+  const { row, earlier } = recentSites(usage, config.links);
+  if (!row.length) return '';
   return '<section class="favorites-section recent-section" id="recent"><div class="section-heading">' + icon('clock', 22) + '<h2>最近使用</h2>' +
-    '<button class="btn btn-ghost btn-small section-action" data-action="clear-recent">清除记录</button></div>' +
-    '<div class="favorites-grid recent-grid">' + recent.map(shortcutMarkup).join('') + '</div></section>';
+    '<span class="section-action">' + (earlier.length ? '<button class="btn btn-ghost btn-small" data-action="toggle-recent" aria-expanded="' + recentExpanded + '" aria-controls="recent-grid">' + (recentExpanded ? '收起' : '更多（' + earlier.length + '）') + '</button>' : '') +
+    '<button class="btn btn-ghost btn-small" data-action="clear-recent">清除记录</button></span></div>' +
+    '<div class="favorites-grid recent-grid" id="recent-grid">' + (recentExpanded ? [...row, ...earlier] : row).map(shortcutMarkup).join('') + '</div></section>';
 }
 
 // 回收站: deleted sites and services, newest first, for 30 days.
@@ -450,7 +451,7 @@ function displaySettingsMarkup() {
     '<div class="seg theme-seg" role="radiogroup" aria-labelledby="theme-label">' + THEME_CHOICES.map(([key, label]) => '<button type="button" class="seg-btn' + (key === theme ? ' is-active' : '') + '" role="radio" aria-checked="' + (key === theme) + '" data-action="set-theme" data-theme-choice="' + key + '">' + label + '</button>').join('') + '</div></div>' +
     row('openInNewTab', '在新标签页打开网站', '关闭后，网址和服务在当前页面打开。') +
     row('showCompanionButton', '显示角色按钮', '关闭后右下角的角色设置按钮不再显示，角色本身按原有设置继续显示；需要调整角色时重新打开这里。' + sharedHint('companion')) +
-    row('showRecent', '显示最近使用', '首页列出最近打开过的网址（不含常用）。打开记录只保存在这台电脑的浏览器里。') +
+    row('showRecent', '显示最近使用', '首页列出最近打开过的网址（不含常用）：新打开的排在最前，已经在列的位置不变，放满后先收起用得最少的。打开记录只保存在这台电脑的浏览器里。') +
     row('sortFavoritesByUse', '常用按使用频率排序', '最近一段时间打开得越多越靠前（两周前的打开只算一半）；点“整理”时仍可拖动调整手动顺序。', false) +
     '</div></section>';
 }
@@ -494,7 +495,7 @@ function searchOptionMarkup(entry, index) {
   if (entry.google) return '<a' + attributes + '><span class="quick-search-google">' + icon('search', 16) + '</span><span class="quick-search-copy"><span class="quick-search-name">' + (capabilities.browserSearch ? '搜索' : '用 Google 搜索') + '“' + esc(searchQuery.trim()) + '”</span><span class="quick-search-meta">' + (capabilities.browserSearch ? '浏览器默认搜索引擎' : 'google.com') + '</span></span></a>';
   const link = entry.link;
   const place = placeName(link);
-  return '<a' + attributes + '>' + linkIcon(link) + '<span class="quick-search-copy"><span class="quick-search-name">' + esc(link.name) + '</span><span class="quick-search-meta">' + esc(domain(link.url)) + '</span></span>' +
+  return '<a' + attributes + ' data-link-id="' + esc(link.id) + '">' + linkIcon(link) + '<span class="quick-search-copy"><span class="quick-search-name">' + esc(link.name) + '</span><span class="quick-search-meta">' + esc(domain(link.url)) + '</span></span>' +
     (link.pinned ? '<span class="quick-search-tag">常用</span>' : '') + (place ? '<span class="quick-search-tag">' + esc(place) + '</span>' : '') + '</a>';
 }
 
@@ -1218,11 +1219,19 @@ async function handleAction(button) {
       toast('稍后读已清空', { label: '撤销', run: () => mutate((state) => { const ids = new Set((state.readLater || []).map((item) => item.id)); state.readLater = [...(state.readLater || []), ...removed.filter((item) => !ids.has(item.id))]; }) });
       break;
     }
-    case 'clear-recent':
-      usage = await usageStore.clear();
-      render();
-      toast('已清除最近使用记录');
+    case 'toggle-recent':
+      recentExpanded = !recentExpanded;
+      refreshRecent();
+      document.querySelector('[data-action="toggle-recent"]')?.focus({ preventScroll: true });
       break;
+    case 'clear-recent': {
+      const cleared = usage;
+      usage = await usageStore.clear();
+      recentExpanded = false;
+      render();
+      toast('已清除最近使用记录', { label: '撤销', run: async () => { usage = await usageStore.restore(cleared); render(); } });
+      break;
+    }
     case 'sync-enable': await enableSync(button, 'chrome'); break;
     case 'sync-server': openServerDialog(); break;
     case 'show-update':
@@ -1782,7 +1791,7 @@ document.addEventListener('click', (event) => {
 // Each open counts toward 最近使用 and the order of 常用.
 function countOpen(id) {
   if (!id) return;
-  usageStore.record(id).then((next) => { usage = next; if (view === 'home' && !editMode && !currentDialog && opensNewTab()) refreshRecent(); });
+  usageStore.record(id, config.links).then((next) => { usage = next; if (view === 'home' && !editMode && !currentDialog && opensNewTab()) refreshRecent(); });
 }
 function refreshRecent() {
   const section = document.querySelector('#recent');

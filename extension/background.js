@@ -174,7 +174,7 @@ chrome.omnibox.onInputEntered.addListener(async (input, disposition) => {
     chrome.search.query({ text: input, disposition: disposition === 'currentTab' ? 'CURRENT_TAB' : 'NEW_TAB' });
     return;
   }
-  usage.record(link.id);
+  usage.record(link.id, links);
   if (disposition === 'currentTab') chrome.tabs.update({ url: link.url });
   else chrome.tabs.create({ url: link.url, active: disposition !== 'newBackgroundTab' });
 });
