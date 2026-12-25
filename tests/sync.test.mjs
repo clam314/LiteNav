@@ -172,6 +172,23 @@ test('the channel waits for missing chunks, replaces old ones and refuses oversi
   await assert.rejects(channel.write({ ...emptyDocument(), prefs: { noise } }, {}), SyncQuotaError);
 });
 
+test('a failed write leaves the synced copy readable', async () => {
+  // Random text stays large: 20,000 characters leave room for old and new together, 80,000 do not.
+  for (const size of [20_000, 80_000]) {
+    const area = fakeArea();
+    const channel = createChromeSyncChannel({ area });
+    const noise = () => Array.from({ length: size / 36 }, () => crypto.randomUUID()).join('');
+    const document = (timeout) => ({ ...emptyDocument(), settings: { timeout }, prefs: { noise: noise() } });
+    await channel.write(document(1), { editedAt: 'e1', deviceId: 'd1' });
+    const { set } = area;
+    area.set = async () => { area.set = set; throw new Error('MAX_WRITE_OPERATIONS_PER_MINUTE'); };
+    await assert.rejects(channel.write(document(2), { editedAt: 'e2', deviceId: 'd1' }), /MAX_WRITE/);
+    assert.equal((await channel.read()).document.settings.timeout, 1, size + ' characters');
+    await channel.write(document(3), { editedAt: 'e3', deviceId: 'd1' });
+    assert.equal((await channel.read()).document.settings.timeout, 3);
+  }
+});
+
 test('two devices converge, keeping offline edits from both', async () => {
   const cloud = fakeArea();
   const laptop = device(cloud, clock('2026-11-26T08:00:00Z'));

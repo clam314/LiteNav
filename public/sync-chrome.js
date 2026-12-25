@@ -18,6 +18,9 @@ const PREFIX = 'ln.';
 const CHUNK_CHARS = 7000;
 // chrome.storage.sync.QUOTA_BYTES is 102400; leave room for the meta and keys.
 export const SYNC_LIMIT_BYTES = 96 * 1024;
+const QUOTA_BYTES = 102400;
+// What items take of that quota: each key and its value as JSON.
+const storedBytes = (items) => new TextEncoder().encode(Object.entries(items).map(([key, value]) => key + JSON.stringify(value)).join('')).length;
 
 export class SyncQuotaError extends Error {}
 
@@ -100,11 +103,22 @@ export function createChromeSyncChannel({ area }) {
       // Rewritten only when it changed: each write counts against the quota.
       // A copy without it leaves the item as it is (nobody syncs those sections then).
       if (sendPersonal && JSON.stringify(current[PERSONAL_SYNC_KEY]) !== JSON.stringify(personal)) items[PERSONAL_SYNC_KEY] = personal;
-      // Old chunks go first, then the new version in one write (one quota
-      // operation): writing first could pass the 100 KB limit mid-way.
       const stale = existing.filter((key) => key.startsWith(PREFIX) && key !== META_KEY && !(key in items));
-      if (stale.length) await area.remove(stale);
-      await area.set(items);
+      if (storedBytes({ ...current, ...items }) <= QUOTA_BYTES) {
+        // The new version in one write, then the old chunks go: if the write
+        // fails, the old version is still whole. Chunks left over go next time.
+        await area.set(items);
+        if (stale.length) await area.remove(stale).catch(() => {});
+      } else {
+        // No room for both. A failed write puts the old chunks back: a meta
+        // without its chunks would keep every device waiting for them.
+        await area.remove(stale);
+        try { await area.set(items); }
+        catch (error) {
+          await area.set(Object.fromEntries(stale.map((key) => [key, current[key]]))).catch(() => {});
+          throw error;
+        }
+      }
       return { hash: encoded.hash, bytes: encoded.bytes };
     },
 
