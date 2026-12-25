@@ -15,6 +15,8 @@ export const THEMES = ['dark', 'light', 'system'];
 // 回收站: deleted sites and services, kept this long and no more than this many.
 export const TRASH_DAYS = 30;
 export const TRASH_LIMIT = 200;
+// An entry holds the site as it was, an inlined icon (DATA_ICON_LIMIT) included.
+const TRASH_ENTRY_LIMIT = 24 * 1024;
 // 稍后读: pages kept to read later, no more than this many.
 export const READ_LATER_LIMIT = 300;
 // Deletion marks (see withMarks): kept this long, the newest so many of each kind.
@@ -317,7 +319,7 @@ export function cleanTrash(trash, linkIds) {
     const deletedAt = textField(entry.deletedAt, '删除时间', 40);
     const { link, category } = entry;
     if (!id || !deletedAt || !isObject(link) || link.id !== id || typeof link.name !== 'string' || typeof link.url !== 'string' ||
-      (category !== null && category !== undefined && !isObject(category)) || JSON.stringify(entry).length > 8192) {
+      (category !== null && category !== undefined && !isObject(category)) || JSON.stringify(entry).length > TRASH_ENTRY_LIMIT) {
       throw new StateError('回收站格式不正确');
     }
     // A site back in the list (restored, or kept by a sync merge) is no longer deleted.

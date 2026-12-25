@@ -223,6 +223,16 @@ test('Chrome bookmarks group like an exported bookmark file', () => {
     { id: '3', title: '移动设备书签', children: [] },
   ] }];
   assert.deepEqual(bookmarksFromTree(tree), parseBookmarks(exported));
+  // Names of only spaces are no names (a save refuses them), and padding makes no second folder.
+  const spaced = [{ title: '', children: [{ title: '书签栏', children: [
+    { title: '  ', children: [{ title: ' ', url: 'https://a.com' }] },
+    { title: ' 工作 ', children: [{ title: ' B  b ', url: 'https://b.com' }] },
+    { title: '工作', children: [{ title: 'C', url: 'https://c.com' }] },
+  ] }] }];
+  assert.deepEqual(bookmarksFromTree(spaced).groups, [
+    { name: '未命名文件夹', links: [{ name: '', url: 'https://a.com' }] },
+    { name: '工作', links: [{ name: 'B b', url: 'https://b.com' }, { name: 'C', url: 'https://c.com' }] },
+  ]);
 });
 
 test('the local backend reads unknown sites only with host access, and runs checks', async () => {

@@ -24,6 +24,9 @@ test('pictureFrom keeps raster pictures and leaves SVG and large ones to the bro
   assert.deepEqual(await pictureFrom(new Response(text('<svg xmlns="http://www.w3.org/2000/svg"/>'))), { skip: true });
   assert.deepEqual(await pictureFrom(new Response(text('<html>single-page app</html>'))), { gone: true }, 'SPAs answer /favicon.ico with their page');
   assert.deepEqual(await pictureFrom(new Response(new Uint8Array(0))), { gone: true });
+  const typed = (body, type) => pictureFrom(new Response(body, { headers: { 'content-type': type } }));
+  assert.deepEqual(await typed(text('\0\0\0\x1cftypavif'), 'image/avif'), { skip: true }, 'a kind not known here may still show in the browser');
+  assert.deepEqual(await typed(text('<!doctype html><html></html>'), 'image/x-icon'), { gone: true }, 'a page sent as a picture is none');
   assert.deepEqual(await pictureFrom(new Response(new Uint8Array(ICON_LIMIT + 1))), { skip: true });
   assert.deepEqual(await pictureFrom(new Response(PNG, { headers: { 'content-length': String(ICON_LIMIT + 1) } })), { skip: true });
 });
@@ -32,6 +35,7 @@ test('siteIconFetcher: missing icons are gone, outages are asked again', async (
   const answer = (response) => siteIconFetcher({ fetchImpl: async () => response })('https://a.com/favicon.ico');
   assert.equal((await answer(new Response(ICO))).blob.type, 'image/x-icon');
   assert.deepEqual(await answer(new Response('', { status: 404 })), { gone: true });
+  assert.deepEqual(await answer(new Response('', { status: 403 })), { skip: true }, 'the site may still answer the browser itself');
   assert.equal(await answer(new Response('', { status: 503 })), null);
   assert.equal(await answer(new Response('', { status: 429 })), null);
   assert.equal(await siteIconFetcher({ fetchImpl: async () => { throw new TypeError('Failed to fetch'); } })('https://a.com/x.ico'), null);

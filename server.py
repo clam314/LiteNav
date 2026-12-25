@@ -26,6 +26,7 @@ from email.utils import formatdate, parsedate_to_datetime
 from functools import lru_cache
 from html.parser import HTMLParser
 from http import HTTPStatus
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -33,7 +34,9 @@ from urllib.parse import parse_qs, unquote, urljoin, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
-MAX_BODY = 1024 * 1024
+# The whole configuration is sent at once: 5000 sites take about 1.5 MB, inlined
+# icons more. As large as the backup file the page imports.
+MAX_BODY = 8 * 1024 * 1024
 AUTH_PAGE = (
     '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
     '<title>轻航 LiteNav</title><body style="font:16px system-ui;background:#0f1115;color:#e6e8eb;display:grid;place-items:center;min-height:90vh">'
@@ -46,6 +49,8 @@ DEFAULT_SETTINGS = {"checkInterval": 60, "failureThreshold": 3, "timeout": 5, "o
 # 回收站: deleted sites and services, kept this long and no more than this many.
 TRASH_DAYS = 30
 TRASH_LIMIT = 200
+# An entry holds the site as it was, an inlined icon (DATA_ICON_LIMIT) included.
+TRASH_ENTRY_LIMIT = 24 * 1024
 THEMES = ("dark", "light", "system")
 # 稍后读: pages kept to read later, no more than this many.
 READ_LATER_LIMIT = 300
@@ -294,7 +299,7 @@ def clean_trash(trash: object, link_ids: set) -> list:
         if (not entry_id or not deleted_at or not isinstance(link, dict) or link.get("id") != entry_id
                 or not isinstance(link.get("name"), str) or not isinstance(link.get("url"), str)
                 or (category is not None and not isinstance(category, dict))
-                or len(json.dumps(entry, ensure_ascii=False, separators=(",", ":"))) > 8192):
+                or len(json.dumps(entry, ensure_ascii=False, separators=(",", ":"))) > TRASH_ENTRY_LIMIT):
             raise APIError("回收站格式不正确")
         # A site back in the list (restored, or kept by a sync merge) is no longer deleted.
         if entry_id in link_ids or entry_id in seen:
@@ -732,7 +737,7 @@ def probe(url: str, timeout: int = 5) -> dict:
     except HTTPError as error:
         status = error.code
         error.close()
-    except (OSError, URLError, ValueError):
+    except (OSError, URLError, HTTPException, ValueError):
         return {"ok": False, "latencyMs": None, "message": "连接失败或请求超时", "httpStatus": None}
     reachable = 200 <= status < 400 or status in (401, 403)
     return {
@@ -790,20 +795,27 @@ class Monitor:
     def _schedule(self):
         # Wake frequently enough to honor updated intervals and newly enabled services.
         while not self.stop_event.is_set():
-            state = self.store.state()
-            services = self.store.health()["services"]
-            now = datetime.now(timezone.utc)
-            for link in state["links"]:
-                if link["kind"] != "service" or not link["monitorEnabled"]:
-                    continue
-                checked = services.get(link["id"], {}).get("lastChecked")
-                if not checked or (now - datetime.fromisoformat(checked)).total_seconds() >= state["settings"]["checkInterval"]:
-                    try:
-                        self.check(link["id"])
-                    except APIError:
-                        # A service may be deleted between snapshot and scheduling.
-                        continue
+            try:
+                self._check_due()
+            except Exception:
+                # A busy database or a full disk passes; monitoring must not end with it.
+                LOG.exception("Scheduling service checks failed")
             self.stop_event.wait(2)
+
+    def _check_due(self):
+        state = self.store.state()
+        services = self.store.health()["services"]
+        now = datetime.now(timezone.utc)
+        for link in state["links"]:
+            if link["kind"] != "service" or not link["monitorEnabled"]:
+                continue
+            checked = services.get(link["id"], {}).get("lastChecked")
+            if not checked or (now - datetime.fromisoformat(checked)).total_seconds() >= state["settings"]["checkInterval"]:
+                try:
+                    self.check(link["id"])
+                except APIError:
+                    # A service may be deleted between snapshot and scheduling.
+                    continue
 
 
 BROWSER_HEADERS = {
@@ -875,7 +887,7 @@ def link_status(url: str, timeout: int = 8) -> dict:
         return {"status": "unreachable", "httpStatus": None, "finalUrl": None, "message": "证书无效或加密连接失败"}
     except (TimeoutError, socket.timeout):
         return {"status": "unreachable", "httpStatus": None, "finalUrl": None, "message": "请求超时"}
-    except (OSError, ValueError):
+    except (OSError, HTTPException, ValueError):
         return {"status": "unreachable", "httpStatus": None, "finalUrl": None, "message": "连接失败"}
 
     moved = final_url if moved_elsewhere(url, final_url) else None
@@ -1019,6 +1031,20 @@ class MetadataParser(HTMLParser):
         return resolve(page_url, "/favicon.ico")
 
 
+def decode_page(raw: bytes, header_charset: str | None) -> str:
+    """A page's text by the charset it declares: the Content-Type header, else a
+    <meta> in its first bytes, as older Chinese sites do."""
+    declared = re.search(rb"<meta[^>]+charset\s*=\s*[\"']?([\w-]+)", raw[:2048], re.I)
+    charset = (header_charset or (declared[1].decode("ascii", "replace") if declared else "utf-8")).lower()
+    # Browsers read both as their superset.
+    if charset in ("gb2312", "gbk"):
+        charset = "gb18030"
+    try:
+        return raw.decode(charset, errors="replace")
+    except LookupError:
+        return raw.decode("utf-8", errors="replace")
+
+
 def metadata(url: str, categories: list[dict], remote: bool = True, page: bool = False) -> dict:
     """What a site is called, its icon and category. page: also read the page's
     own title (稍后读), from familiar sites too."""
@@ -1049,13 +1075,8 @@ def metadata(url: str, categories: list[dict], remote: bool = True, page: bool =
             if content_type not in ("text/html", "application/xhtml+xml"):
                 return result
             raw = response.read(256 * 1024)
-            charset = response.headers.get_content_charset() or "utf-8"
-            try:
-                page = raw.decode(charset, errors="replace")
-            except LookupError:
-                page = raw.decode("utf-8", errors="replace")
             parser = MetadataParser()
-            parser.feed(page)
+            parser.feed(decode_page(raw, response.headers.get_content_charset()))
             title = " ".join("".join(parser.title_parts).split())
             if page and title:
                 result["title"] = title[:300]
@@ -1067,7 +1088,7 @@ def metadata(url: str, categories: list[dict], remote: bool = True, page: bool =
             result["icon"] = parser.icon_url(response.url) or result["icon"]
     except HTTPError as error:
         error.close()
-    except (OSError, URLError, ValueError, TimeoutError):
+    except (OSError, URLError, HTTPException, ValueError, TimeoutError):
         pass
     return result
 
@@ -1108,16 +1129,20 @@ def picture_type(data: bytes) -> str:
 
 def fetch_icon(url: str, timeout: float = 6) -> tuple[str, str, bytes]:
     """A site icon's picture for the page to keep: ("ok", type, bytes); "gone"
-    when the site has no such picture; "skip" for SVG (kept by the browser's
-    cache only) and oversized pictures; "unreachable" to ask again later."""
+    when the site has no such picture; "skip" to leave it to the browser: SVG,
+    oversized pictures, kinds not known here, and sites that turn this server
+    away but may well answer the browser; "unreachable" to ask again later."""
     request = Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; LiteNav/1.0)", "Accept": "image/*"})
     try:
         with urlopen(request, timeout=timeout) as response:
             data = response.read(ICON_LIMIT + 1)
+            declared = response.headers.get_content_maintype() == "image"
     except HTTPError as error:
         error.close()
-        return ("unreachable" if error.code in (408, 429) or error.code >= 500 else "gone"), "", b""
-    except (OSError, URLError, ValueError, TimeoutError):
+        if error.code in (404, 410):
+            return "gone", "", b""
+        return ("unreachable" if error.code in (408, 429) or error.code >= 500 else "skip"), "", b""
+    except (OSError, URLError, HTTPException, ValueError, TimeoutError):
         return "unreachable", "", b""
     if len(data) > ICON_LIMIT:
         return "skip", "", b""
@@ -1125,7 +1150,9 @@ def fetch_icon(url: str, timeout: float = 6) -> tuple[str, str, bytes]:
     if mime == "svg":
         return "skip", "", b""
     if not mime:
-        return "gone", "", b""
+        # AVIF, BMP, an SVG behind a long comment; but not a page sent as a picture.
+        page = re.search(rb"<html|<!doctype html", data[:512], re.I)
+        return ("skip" if data and declared and not page else "gone"), "", b""
     return "ok", mime, data
 
 

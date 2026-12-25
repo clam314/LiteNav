@@ -39,7 +39,7 @@ export function pictureType(bytes) {
   return head.includes('<svg') && !head.includes('<html') ? 'svg' : '';
 }
 
-/** The picture of fetched icon: { blob }, { skip } (SVG or too large) or { gone } (no picture). */
+/** The picture of a fetched icon: { blob }, { skip } (left to the browser: SVG, too large, a kind not known here) or { gone } (no picture). */
 export async function pictureFrom(response) {
   if (Number(response.headers.get('content-length')) > ICON_LIMIT) {
     response.body?.cancel().catch(() => {});
@@ -49,7 +49,11 @@ export async function pictureFrom(response) {
   if (bytes.length > ICON_LIMIT) return { skip: true };
   const type = bytes.length ? pictureType(bytes) : '';
   if (type === 'svg') return { skip: true };
-  return type ? { blob: new Blob([bytes], { type }) } : { gone: true };
+  if (type) return { blob: new Blob([bytes], { type }) };
+  // AVIF, BMP, an SVG behind a long comment; but not a page sent as a picture.
+  const declared = /^image\//i.test(response.headers.get('content-type') || '');
+  const page = /<html|<!doctype html/i.test(new TextDecoder().decode(bytes.subarray(0, 512)));
+  return bytes.length && declared && !page ? { skip: true } : { gone: true };
 }
 
 /** Asks the site itself: the extension, which may read other sites with access to websites. */
@@ -62,7 +66,9 @@ export function siteIconFetcher({ fetchImpl = globalThis.fetch?.bind(globalThis)
       return null; // Offline or out of reach: asked again next time.
     }
     if (response.status === 408 || response.status === 429 || response.status >= 500) return null;
-    if (!response.ok) return { gone: true };
+    if (response.status === 404 || response.status === 410) return { gone: true };
+    // Turned away (403 and the like): the browser's own request may well get it.
+    if (!response.ok) return { skip: true };
     return pictureFrom(response);
   };
 }

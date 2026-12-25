@@ -7,6 +7,7 @@ import io
 import os
 import json
 import socket
+import sqlite3
 import ssl
 import tempfile
 import threading
@@ -14,6 +15,7 @@ import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from email.message import Message
+from http.client import BadStatusLine
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -249,6 +251,26 @@ class StoreCase(DataFixture):
         finally:
             monitor.close()
 
+    def test_an_error_does_not_end_monitoring(self):
+        self.enable_service()
+        monitor = server.Monitor(self.store)
+        rounds = []
+
+        def wait(_):
+            rounds.append(1)
+            if len(rounds) == 2:
+                monitor.stop_event.set()
+
+        try:
+            state = self.store.state()
+            with patch.object(self.store, "state", side_effect=[sqlite3.OperationalError("database is locked"), state]), \
+                    patch.object(monitor, "check") as check, patch.object(monitor.stop_event, "wait", side_effect=wait), \
+                    self.assertLogs("litenav", "ERROR"):
+                monitor._schedule()
+            check.assert_called_once_with("nas")
+        finally:
+            monitor.close()
+
 
 class BackupCase(DataFixture):
     def change(self, edit):
@@ -348,7 +370,27 @@ class DefaultSeedCase(unittest.TestCase):
                         self.assertNotIn(field, item)
 
 
+class NotHTTPCase(unittest.TestCase):
+    """An address where something other than a web server answers, such as SSH."""
+
+    def test_answers_that_are_not_http_count_as_failed(self):
+        with patch("server.urlopen", side_effect=BadStatusLine("SSH-2.0-OpenSSH_9.6")):
+            self.assertFalse(server.probe("http://nas.home:22")["ok"])
+            self.assertEqual(server.link_status("http://nas.home:22")["status"], "unreachable")
+            self.assertEqual(server.fetch_icon("http://nas.home:22/favicon.ico")[0], "unreachable")
+            self.assertEqual(server.metadata("http://nas.home:22", [])["name"], "nas.home")
+
+
 class MetadataCase(unittest.TestCase):
+    def test_charset_declared_in_the_page(self):
+        page = '<html><head><meta charset="gb2312"><title>中文網站</title>'.encode("gbk")
+        self.assertIn("中文網站", server.decode_page(page, None), "gb2312 pages use the rest of GBK too")
+        old = '<meta http-equiv="Content-Type" content="text/html; charset=gbk"><title>中文</title>'.encode("gbk")
+        self.assertIn("中文", server.decode_page(old, None))
+        self.assertIn("中文", server.decode_page('<meta charset="gbk"><title>中文</title>'.encode(), "utf-8"), "the header wins")
+        self.assertIn("中文", server.decode_page("<title>中文</title>".encode(), None))
+        self.assertIn("中文", server.decode_page("<title>中文</title>".encode(), "no-such-charset"))
+
     def test_known_site_recognized_without_network(self):
         with patch("server.urlopen") as request:
             result = server.metadata("github.com", sample()["categories"])
@@ -948,9 +990,14 @@ class IconSite(BaseHTTPRequestHandler):
             "/spa": (200, b"<!doctype html><html><body>app</body></html>"),
             "/big.png": (200, PNG + bytes(server.ICON_LIMIT)),
             "/busy": (503, b""),
+            "/refused.png": (403, b"no"),
+            "/icon.avif": (200, b"\x00\x00\x00\x1cftypavif" + bytes(8)),
+            "/page.png": (200, b"<!doctype html><html></html>"),
         }
         status, body = routes.get(self.path, (404, b""))
         self.send_response(status)
+        if self.path in ("/icon.avif", "/page.png"):
+            self.send_header("Content-Type", "image/avif")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -985,7 +1032,8 @@ class IconCase(DataFixture):
     def test_fetch_icon_states(self):
         self.assertEqual(server.fetch_icon(self.site_base + "/icon.png"), ("ok", "image/png", PNG))
         self.assertEqual(server.fetch_icon(self.site_base + "/favicon.ico")[:2], ("ok", "image/x-icon"))
-        for path, expected in (("/logo.svg", "skip"), ("/big.png", "skip"), ("/spa", "gone"), ("/missing", "gone"), ("/busy", "unreachable")):
+        for path, expected in (("/logo.svg", "skip"), ("/big.png", "skip"), ("/spa", "gone"), ("/missing", "gone"), ("/busy", "unreachable"),
+                               ("/refused.png", "skip"), ("/icon.avif", "skip"), ("/page.png", "gone")):
             with self.subTest(path=path):
                 self.assertEqual(server.fetch_icon(self.site_base + path)[0], expected)
         with patch("server.urlopen", side_effect=URLError(TimeoutError("timed out"))):
@@ -1135,6 +1183,17 @@ class TrashCase(DataFixture):
         latest = self.store.state()
         self.assertEqual(len(latest["trash"]), 1)
         self.assertNotIn("trash", self.store.save({**latest, "trash": []}))
+
+
+    def test_a_site_with_an_inlined_icon_can_be_deleted(self):
+        state = self.store.state()
+        icon = "data:image/png;base64," + "A" * (server.DATA_ICON_LIMIT - 22)
+        state["links"][0]["icon"] = icon
+        state = self.store.save(state)
+        state = self.store.save({**state, "links": state["links"][1:]})
+        self.assertEqual(state["trash"][0]["link"]["icon"], icon)
+        # The page sends 回收站 back with every later save.
+        self.assertEqual(self.store.save(state)["trash"][0]["link"]["icon"], icon)
 
 
 class DeletionMarkCase(DataFixture):
