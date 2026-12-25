@@ -556,24 +556,29 @@ class YamlParser {
     const digit = match[2] || match[5];
     const chomp = match[3] || match[4] || '';
     if (digit) this.info[index].indicator = true;
-    let contentIndent = digit ? indent + Number(digit) : 0;
+    let contentIndent = digit ? Math.max(indent, 0) + Number(digit) : null;
     const body = [];
     let j = index + 1;
     for (; j < this.end; j++) {
       const line = this.lines[j];
-      if (!line.trim()) { body.push({ index: j, text: '' }); continue; }
+      // Spaces beyond the indentation are content, on a line of only spaces too.
+      if (!line.trim()) { body.push({ index: j, text: contentIndent === null ? '' : line.slice(contentIndent) }); continue; }
       const current = this.indentOf(line);
-      if (!contentIndent) {
+      if (contentIndent === null) {
         if (current <= indent) break;
         contentIndent = current;
       }
       if (current < contentIndent) break;
       body.push({ index: j, text: line.slice(contentIndent) });
     }
-    let trailing = 0;
-    while (body.length && !body[body.length - 1].text) { body.pop(); trailing++; }
+    // After the last line break of the source there is no further line.
+    if (body.length && body[body.length - 1].index === this.lines.length - 1 && !this.lines[this.lines.length - 1]) body.pop();
+    const all = [...body];
+    while (body.length && !body[body.length - 1].text) body.pop();
+    const trailing = all.length - body.length;
     this.i = j;
-    for (const item of body) this.info[item.index] = { kind: 'block', depth: depth + 1, rest: item.text };
+    // With + the empty lines at the end belong to the value too.
+    for (const item of chomp === '+' ? all : body) this.info[item.index] = { kind: 'block', depth: depth + 1, rest: item.text };
     const lines = body.map((item) => item.text);
     if (!lines.length) return chomp === '+' ? '\n'.repeat(trailing) : '';
     let value;
@@ -639,6 +644,9 @@ function splitDocuments(lines) {
   return docs;
 }
 
+// A last line that is empty belongs to a | or > text, and counts only with its line break.
+const joinYaml = (lines) => lines.join('\n') + (lines.length && !lines[lines.length - 1] ? '\n' : '');
+
 /** Parse YAML into values (one per document) plus the layout used by formatYaml. */
 export function parseYaml(source) {
   const original = yamlLines(source);
@@ -667,7 +675,8 @@ export function formatYaml(source, { indent = 2 } = {}) {
   const out = original.map((line, k) => {
     const record = info[k];
     if (!record) return null;
-    if (record.kind === 'block') return record.rest ? pad(record.depth) + record.rest : '';
+    // The text of a whole document is indented too: at the margin, --- would end it.
+    if (record.kind === 'block') return record.rest ? pad(Math.max(1, record.depth)) + record.rest : '';
     if (record.kind === 'cont') return pad(record.depth) + record.rest;
     let rest = record.rest;
     if (record.indicator) rest = rest.replace(/([|>])(?:[1-9]([+-]?)|([+-])[1-9])/, (_, style, a = '', b = '') => style + (a || b) + indent);
@@ -688,8 +697,11 @@ export function formatYaml(source, { indent = 2 } = {}) {
     const leading = j < out.length ? /^ */.exec(out[j] ?? '')[0] : '';
     out[k] = leading + trimmed;
   }
-  const text = out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
-  return { text, documents };
+  // Several empty lines become one, except inside a block scalar, where they are text.
+  const spare = (k) => !out[k] && info[k]?.kind !== 'block';
+  const kept = out.map((_, k) => k).filter((k) => !spare(k) || (k > 0 && !spare(k - 1)));
+  while (kept.length && spare(kept[kept.length - 1])) kept.pop();
+  return { text: joinYaml(kept.map((k) => out[k])), documents };
 }
 
 const YAML_INDICATOR_START = /^[-?:,[\]{}#&*!|>'"%@`]/;
@@ -747,9 +759,9 @@ export function stringifyYaml(value, { indent = 2 } = {}) {
       return s.header ? [pad + key(k) + ': ' + s.header, ...s.lines] : [pad + key(k) + ': ' + s.inline];
     });
   };
-  if (nonEmpty(value)) return block(value, '').join('\n');
+  if (nonEmpty(value)) return joinYaml(block(value, ''));
   const s = scalar(value, step);
-  return s.header ? [s.header, ...s.lines].join('\n') : s.inline;
+  return s.header ? joinYaml([s.header, ...s.lines]) : s.inline;
 }
 
 export function jsonToYaml(source, { indent = 2 } = {}) {

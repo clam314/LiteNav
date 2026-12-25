@@ -65,6 +65,26 @@ kind: Second`);
   assert.deepEqual(parseYaml(four).documents, parseYaml(compose).documents);
 });
 
+test('YAML formatting leaves the text of block scalars alone', () => {
+  const script = 'data:\n    run.sh: |\n        #!/bin/sh\n\n\n        echo 1\n           \n        echo 2\n\n\n    keep: |+\n        x\n\n\n    last: 1\n';
+  const { text } = formatYaml(script);
+  assert.equal(text, 'data:\n  run.sh: |\n    #!/bin/sh\n\n\n    echo 1\n       \n    echo 2\n\n  keep: |+\n    x\n\n\n  last: 1');
+  assert.deepEqual(parseYaml(text).documents, parseYaml(script).documents);
+  assert.equal(parseYaml(text).documents[0].get('data').get('run.sh'), '#!/bin/sh\n\n\necho 1\n   \necho 2\n');
+});
+
+test('YAML block scalars read line breaks at the end as other parsers do', () => {
+  const read = (yaml) => parseYaml(yaml).documents[0];
+  assert.equal(read('|+\n  x\n'), 'x\n');
+  assert.equal(read('|+\n  x\n\n'), 'x\n\n');
+  assert.equal(read('|2\n   x\n'), ' x\n');
+  for (const value of ['x\n\n', 'x\n\n y', 'x\n \ny', 'x\n ', '--- x\ny']) {
+    const yaml = jsonToYaml(JSON.stringify({ a: value }));
+    assert.equal(read(yaml).get('a'), value);
+    assert.equal(read(formatYaml(jsonToYaml(JSON.stringify(value))).text), value);
+  }
+});
+
 test('YAML errors point at the offending line', () => {
   assert.equal(errorOf(() => parseYaml('a: 1\n  b: 2')).line, 2);
   assert.equal(errorOf(() => parseYaml('a: 1\na: 2')).message, '重复的键「a」');
