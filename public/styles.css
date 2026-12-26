@@ -222,7 +222,19 @@ input, select, textarea { min-width: 0; }
   border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
 }
 .shortcut { position: relative; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; transition: background-color .15s; }
-.shortcut:hover { background: var(--surface-hover); }
+.shortcut:hover, .link-cell:hover > .shortcut { background: var(--surface-hover); }
+/* A site and, beside it, the button that opens it the other way. */
+.link-cell { position: relative; min-width: 0; display: grid; }
+.open-other { position: absolute; z-index: 1; right: 3px; top: 50%; width: 24px; height: 24px; transform: translateY(-50%); background: var(--surface-raised); box-shadow: 0 0 0 1px var(--line); opacity: 0; pointer-events: none; transition: opacity .15s, color .15s; }
+.icon-button.open-other svg { width: 14px; height: 14px; }
+.icon-button.open-other:hover { background: var(--surface-raised); box-shadow: 0 0 0 1px var(--blue-line); }
+.open-other:focus-visible { opacity: 1; }
+/* Touch screens have it in the menu a long press on the site opens. With a mouse
+   it takes clicks before it shows, or a quick click would fall between the two. */
+@media (hover: hover) {
+  .open-other { pointer-events: auto; }
+  .link-cell:hover > .open-other { opacity: 1; }
+}
 .brand-icon { object-fit: contain; flex: 0 0 auto; border-radius: 4px; background: rgb(var(--tint) / 3%); }
 .brand-icon.on-light { background: #e9edf4; padding: 2px; }
 .shortcut .brand-icon { width: 26px; height: 26px; }
@@ -236,16 +248,16 @@ input, select, textarea { min-width: 0; }
 .category-title h3 { overflow: hidden; text-overflow: ellipsis; font-size: 15px; line-height: 22px; font-weight: 600; white-space: nowrap; }
 .category-count { color: var(--muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .link-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 11px; }
-.site-link { position: relative; min-width: 0; min-height: 45px; padding: 5px 3px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line-soft); border-radius: 4px; transition: background-color .15s; }
-.site-link:last-child, .site-link:nth-last-child(2):nth-child(odd) { border-bottom-color: transparent; }
-.site-link:hover { background: var(--surface-hover); }
+.site-link { position: relative; min-width: 0; min-height: 45px; padding: 5px 3px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--site-line, var(--line-soft)); border-radius: 4px; transition: background-color .15s; }
+.link-grid > :last-child, .link-grid > :nth-last-child(2):nth-child(odd) { --site-line: transparent; }
+.site-link:hover, .link-cell:hover > .site-link { background: var(--surface-hover); }
 .site-link .brand-icon { width: 20px; height: 20px; }
 .site-copy { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; }
 .site-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-size: 14px; font-weight: 550; line-height: 18px; white-space: nowrap; }
 .site-domain { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 11px; font-weight: 400; line-height: 16px; white-space: nowrap; }
-.link-arrow { position: absolute; right: 3px; top: 50%; width: 12px; height: 12px; color: var(--blue); opacity: 0; transform: translateY(-50%); transition: opacity .15s; pointer-events: none; }
-.site-link:hover .link-arrow, .site-link:focus-visible .link-arrow { opacity: 1; }
-.site-link:hover .site-copy, .site-link:focus-visible .site-copy { padding-right: 14px; }
+@media (hover: hover) {
+  .link-cell:hover .site-copy { padding-right: 28px; }
+}
 .page-footer { margin-top: 22px; display: flex; align-items: center; justify-content: flex-end; gap: 18px; color: var(--muted); }
 .page-footer a, .page-footer button { display: inline-flex; align-items: center; gap: 7px; }
 .page-footer svg { width: 16px; height: 16px; }
@@ -274,8 +286,6 @@ input, select, textarea { min-width: 0; }
 .edit-mode .site-link.editable-item { padding-right: 78px; }
 .edit-mode .editable-item:active { cursor: grabbing; }
 .edit-mode .editable-item:hover { background: var(--blue-soft); }
-.edit-mode .link-arrow { display: none; }
-.edit-mode .site-link:hover .site-copy { padding-right: 0; }
 .edit-mode .favorites-grid { border-color: var(--blue-line); }
 .dragging { opacity: .42; }
 .drag-over { outline: 2px dashed var(--blue); outline-offset: 2px; background: var(--blue-soft); }
@@ -701,6 +711,8 @@ input, select, textarea { min-width: 0; }
 .read-later-row .trash-actions .btn svg { width: 14px; height: 14px; }
 @media (max-width: 720px) {
   .read-later-row { flex-wrap: wrap; }
+  /* The title needs the room; a long press on it has the same choice. */
+  .read-later-row .trash-actions a.icon-button { display: none; }
   .read-later-row .trash-time { order: 3; width: 100%; padding-left: 34px; }
 }
 

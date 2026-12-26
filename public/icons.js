@@ -18,6 +18,7 @@ const paths = {
   'arrow-up-right': '<path d="M7 17 17 7M7 7h10v10"/>',
   'chevron-right': '<path d="m9 5 7 7-7 7"/>',
   'external-link': '<path d="M14 3h7v7m0-7L10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/>',
+  'open-here': '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12h8m-4-4 4 4-4 4"/>',
   edit: '<path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15Z"/>',
   trash: '<path d="M3 6h18M9 6V3h6v3M5 6l1 14h12l1-14M10 10v6m4-6v6"/>',
   check: '<path d="m5 12 4 4L19 6"/>',

@@ -101,7 +101,16 @@ function toast(message, action) {
 
 // Display switches from 设置 → 显示; configurations from before them keep both on.
 const opensNewTab = () => config?.settings?.openInNewTab !== false;
-const linkTarget = () => opensNewTab() ? ' target="_blank" rel="noopener noreferrer"' : ' rel="noreferrer"';
+const linkTarget = (newTab = opensNewTab()) => newTab ? ' target="_blank" rel="noopener noreferrer"' : ' rel="noreferrer"';
+// Beside a site: opens it the way the setting does not, so either is one click away.
+function openOtherWay(url, name, { id = '', size = 14, className = '', tab = true } = {}) {
+  const newTab = !opensNewTab();
+  const label = newTab ? '在新标签页打开' : '在当前标签页打开';
+  return '<a class="icon-button' + className + '" draggable="false"' + (id ? ' data-link-id="' + esc(id) + '"' : '') + ' href="' + esc(url) + '"' + linkTarget(newTab) + (tab ? '' : ' tabindex="-1"') +
+    ' aria-label="' + label + ' ' + esc(name) + '" title="' + label + '">' + icon(newTab ? 'external-link' : 'open-here', size) + '</a>';
+}
+// Out of the tab order: one stop a site is enough, and Ctrl/⌘ + Enter opens a new tab there.
+const tileMarkup = (tile, link) => '<div class="link-cell">' + tile + openOtherWay(link.url, link.name, { id: link.id, className: ' open-other', tab: false }) + '</div>';
 function applyDisplaySettings() {
   document.body.toggleAttribute('data-hide-companion-button', !showsCompanionButton());
 }
@@ -235,13 +244,13 @@ function linkIcon(link) {
 function shortcutMarkup(link) {
   const content = brokenFlag(link) + linkIcon(link) + '<span class="shortcut-name">' + esc(link.name).replace(/([a-z])([A-Z])/g, '$1<wbr>$2') + '</span>';
   if (editMode) return '<div class="shortcut editable-item" draggable="true" data-drag-kind="link" data-resource="' + esc(link.id) + '" data-scope="favorites" tabindex="0" aria-label="' + esc(link.name) + '，可拖动排序；按回车编辑">' + content + itemActions(link, 'favorites') + '</div>';
-  return '<a class="shortcut" data-link-id="' + esc(link.id) + '" href="' + esc(link.url) + '"' + linkTarget() + ' aria-label="打开 ' + esc(link.name) + '" title="' + esc(link.name) + '\n' + esc(link.url) + '">' + content + '</a>';
+  return tileMarkup('<a class="shortcut" data-link-id="' + esc(link.id) + '" href="' + esc(link.url) + '"' + linkTarget() + ' aria-label="打开 ' + esc(link.name) + '" title="' + esc(link.name) + '\n' + esc(link.url) + '">' + content + '</a>', link);
 }
 
 function siteMarkup(link, categoryId) {
   const content = brokenFlag(link) + linkIcon(link) + '<span class="site-copy"><span class="site-name">' + esc(link.name) + '</span><span class="site-domain">' + esc(domain(link.url)) + '</span></span>';
   if (editMode) return '<div class="site-link editable-item" draggable="true" data-drag-kind="link" data-resource="' + esc(link.id) + '" data-scope="category-' + esc(categoryId) + '" tabindex="0" aria-label="' + esc(link.name) + '，可拖动排序或拖到其他分类；按回车编辑">' + content + itemActions(link, 'category') + '</div>';
-  return '<a class="site-link" data-link-id="' + esc(link.id) + '" href="' + esc(link.url) + '"' + linkTarget() + ' title="' + esc(link.name) + '\n' + esc(link.url) + '">' + content + '<span class="link-arrow">' + icon('arrow-up-right', 13) + '</span></a>';
+  return tileMarkup('<a class="site-link" data-link-id="' + esc(link.id) + '" href="' + esc(link.url) + '"' + linkTarget() + ' title="' + esc(link.name) + '\n' + esc(link.url) + '">' + content + '</a>', link);
 }
 
 function categoryMarkup(category) {
@@ -318,7 +327,7 @@ function readLaterMarkup() {
     return '<div class="trash-row read-later-row"><a class="read-later-link" href="' + esc(entry.url) + '"' + linkTarget() + ' title="' + esc(title) + '\n' + esc(entry.url) + '">' +
       brandIcon(entry.icon || '', title, '', entry.url) + '<span class="trash-copy"><span class="site-name">' + esc(title) + '</span><span class="site-domain">' + esc(domain(entry.url)) + '</span></span></a>' +
       '<span class="trash-time" title="加入于 ' + esc(shortTime(entry.addedAt)) + '">' + esc(shortTime(entry.addedAt)) + (left ? ' · ' + left : '') + '</span>' +
-      '<span class="trash-actions"><button class="btn btn-ghost btn-small" data-action="read-later-to-link" data-id="' + esc(entry.id) + '" title="作为网址加入导航，并从稍后读移除">' + icon('plus', 14) + '加入导航</button>' +
+      '<span class="trash-actions"><button class="btn btn-ghost btn-small" data-action="read-later-to-link" data-id="' + esc(entry.id) + '" title="作为网址加入导航，并从稍后读移除">' + icon('plus', 14) + '加入导航</button>' + openOtherWay(entry.url, title, { size: 15 }) +
       '<button class="icon-button" data-action="remove-read-later" data-id="' + esc(entry.id) + '" aria-label="读完了，移除 ' + esc(title) + '" title="读完了，移除">' + icon('check', 15) + '</button></span></div>';
   };
   return intro + toolbar + '<div class="settings-card trash-list">' + entries.map(row).join('') + '</div>';
@@ -425,7 +434,7 @@ function serviceMarkup(link) {
     (note ? '<p class="service-description" title="' + esc([link.description, host && '容器：' + host].filter(Boolean).join('\n')) + '">' + esc(note) + '</p>' : '') +
     // When it was last checked is in the tooltip: a card has no room for it beside the actions.
     '<footer class="service-footer"><p class="service-details" title="' + esc(detail + '\n最近检测：' + lastChecked) + '">' + esc(detail) + '</p>' +
-    '<div class="service-actions">' +
+    '<div class="service-actions">' + openOtherWay(link.url, link.name, { id: link.id, size: 15 }) +
     (link.monitorEnabled ? action('check-service', '立即检测', 'refresh') + action('toggle-monitor', '暂停监控', 'pause') : action('enable-monitor', '启用监控', 'play')) +
     action('edit-link', '配置', 'settings') + action('delete-link', '删除服务', 'trash', ' danger') + '</div></footer></article>';
 }
@@ -449,7 +458,7 @@ function displaySettingsMarkup() {
   return '<section class="settings-section"><div class="section-heading">' + icon('grid', 22) + '<h2>显示</h2></div><div class="settings-card setting-switches">' +
     '<div class="setting-switch setting-choice"><span class="setting-switch-copy"><span class="setting-switch-title" id="theme-label">外观</span><span class="field-hint">跟随系统时，会随电脑的浅色、深色模式自动切换。' + sharedHint('appearance') + '</span></span>' +
     '<div class="seg theme-seg" role="radiogroup" aria-labelledby="theme-label">' + THEME_CHOICES.map(([key, label]) => '<button type="button" class="seg-btn' + (key === theme ? ' is-active' : '') + '" role="radio" aria-checked="' + (key === theme) + '" data-action="set-theme" data-theme-choice="' + key + '">' + label + '</button>').join('') + '</div></div>' +
-    row('openInNewTab', '在新标签页打开网站', '关闭后，网址和服务在当前页面打开。') +
+    row('openInNewTab', '在新标签页打开网站', '关闭后，网址和服务在当前页面打开。想换一种方式打开某个网址时，点它旁边的按钮（鼠标移上去会出现）。') +
     row('showCompanionButton', '显示角色按钮', '关闭后右下角的角色设置按钮不再显示，角色本身按原有设置继续显示；需要调整角色时重新打开这里。' + sharedHint('companion')) +
     row('showRecent', '显示最近使用', '首页列出最近打开过的网址（不含常用）：新打开的排在最前，已经在列的位置不变，放满后先收起用得最少的。打开记录只保存在这台电脑的浏览器里。') +
     row('sortFavoritesByUse', '常用按使用频率排序', '最近一段时间打开得越多越靠前（两周前的打开只算一半）；点“整理”时仍可拖动调整手动顺序。', false) +
@@ -1788,10 +1797,11 @@ document.addEventListener('click', (event) => {
   if (option) setTimeout(() => openSearchResult(-1, false), 0);
 });
 
-// Each open counts toward 最近使用 and the order of 常用.
-function countOpen(id) {
+// Each open counts toward 最近使用 and the order of 常用. stays: this page is
+// still there afterwards, as the site opens in another tab.
+function countOpen(id, stays = opensNewTab()) {
   if (!id) return;
-  usageStore.record(id, config.links).then((next) => { usage = next; if (view === 'home' && !editMode && !currentDialog && opensNewTab()) refreshRecent(); });
+  usageStore.record(id, config.links).then((next) => { usage = next; if (view === 'home' && !editMode && !currentDialog && stays) refreshRecent(); });
 }
 function refreshRecent() {
   const section = document.querySelector('#recent');
@@ -1802,7 +1812,7 @@ function refreshRecent() {
 const onOpen = (event) => {
   if (event.type === 'auxclick' && event.button !== 1) return;
   const anchor = event.target.closest?.('a[data-link-id]');
-  if (anchor && !editMode) countOpen(anchor.dataset.linkId);
+  if (anchor && !editMode) countOpen(anchor.dataset.linkId, anchor.target === '_blank' || event.type === 'auxclick' || event.ctrlKey || event.metaKey || event.shiftKey);
 };
 document.addEventListener('click', onOpen, true);
 document.addEventListener('auxclick', onOpen, true);
