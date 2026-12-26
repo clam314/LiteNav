@@ -110,3 +110,22 @@ jobs:
             dist/litenav-extension.zip "dist/litenav-extension-$VERSION.zip" dist/SHA256SUMS.txt
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/extension-latest/litenav-extension.zip"
           printf '### Chrome extension %s\n\n%s\n' "$VERSION" "$url" >> "$GITHUB_STEP_SUMMARY"
+
+      # Installed extensions read the newest version from this file
+      # (extension-update.js) rather than from the API, whose hourly limit is
+      # shared by everyone behind one address. The branch holds this file only,
+      # in a single commit that each release replaces.
+      - name: Publish the version file for update checks
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/git"
+          file=$(jq -nc --arg version "$VERSION" --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{version: $version, publishedAt: $publishedAt}')
+          tree=$(jq -nc --arg content "$file" '{tree: [{path: "latest.json", mode: "100644", type: "blob", content: $content}]}' | gh api "$api/trees" --input - --jq .sha)
+          commit=$(gh api "$api/commits" -f message="Chrome extension $VERSION" -f tree="$tree" --jq .sha)
+          if gh api "$api/ref/heads/extension-version" --silent 2>/dev/null; then
+            gh api -X PATCH "$api/refs/heads/extension-version" -f sha="$commit" -F force=true --silent
+          else
+            gh api "$api/refs" -f ref=refs/heads/extension-version -f sha="$commit" --silent
+          fi
