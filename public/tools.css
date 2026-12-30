@@ -502,6 +502,18 @@
 .secret-left.is-soon { color: var(--warning); }
 .secret-keep .form-select { min-height: 30px; }
 
+/* 字符串记录 */
+.note-form { display: flex; flex-direction: column; gap: 8px; }
+[data-tool-body] > .note-form { margin-top: 14px; }
+.note-form .note-input { min-height: 66px; font: 13px/1.6 var(--mono); resize: vertical; }
+.note-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.note-search.form-input { width: 200px; min-height: 28px; padding: 3px 9px; font-size: 12.5px; }
+.note-search[hidden] { display: none; }
+.note-name { flex: 1 1 auto; min-width: 0; color: var(--ink); font-size: 13.5px; font-weight: 550; overflow-wrap: anywhere; }
+.note-name.is-unnamed { color: var(--muted); font-weight: 400; }
+.note-value { max-height: 240px; overflow-y: auto; white-space: pre-wrap; }
+.note-entry.is-editing { padding: 10px; }
+
 /* 浅色外观: colors above that were tuned for the dark look. The A4 preview
    paper is light in both. */
 :root[data-theme="light"] .tools-view { --code-key: #1a5bbf; --code-string: #2c7326; --code-number: #9a5200; --code-bool: #7337bd; }

@@ -5,6 +5,7 @@ import * as core from './tools-core.js';
 import * as gw from './gongwen-core.js';
 import * as tt from './text-tools.js';
 import * as st from './secret-tools.js';
+import * as sn from './string-notes.js';
 import * as cd from './codec-tools.js';
 import * as qr from './qr-core.js';
 import { readQrCodes } from './qr-reader.js';
@@ -14,6 +15,8 @@ const STORAGE_KEY = 'litenav.tools.v1';
 const MAX_SAVED_INPUT = 200_000;
 // 密码生成 keeps what was copied or saved here, in this browser only.
 const SECRETS_KEY = 'litenav.secrets.v1';
+// 字符串记录, in this browser only too, until deleted.
+const NOTES_KEY = 'litenav.strings.v1';
 
 export const TOOLS = [
   { id: 'clean', group: 'text', name: '文本清洗', title: '文本清洗与格式规范', icon: 'wand', desc: '清理从 AI 回答、PDF 或网页复制来的文字：去掉 Markdown 符号和不可见字符，合并 PDF 断行，统一中文标点，删除多余空格（不会添加空格）。' },
@@ -30,6 +33,7 @@ export const TOOLS = [
   { id: 'radix', group: 'util', name: '进制转换', title: '进制转换', icon: 'binary', desc: '整数在二、八、十、十六、三十六进制之间换算，不限大小，不丢失精度。' },
   { id: 'time', group: 'util', name: '时间戳转换', title: '时间戳与日期转换', icon: 'clock', desc: '输入时间戳或日期，自动识别秒、毫秒、微秒级时间戳，并按所选时区换算。' },
   { id: 'secret', group: 'util', name: '密码生成', title: '密码、Token 与密钥生成', icon: 'key', desc: '用浏览器的加密随机数生成高强度密码、API Token、密钥和 UUID。复制或保存过的值只存在这台电脑的浏览器里，默认 7 天后自动删除，也可以保留 30 天或永久。' },
+  { id: 'strings', group: 'util', name: '字符串记录', title: '重要字符串记录', icon: 'lock', desc: '记下以后要用的字符串，比如解密密码、提取码、激活码，用的时候一键复制。只存在这台电脑的浏览器里，不会同步，导出的备份里也没有；内容没有加密，特别重要的请另外留一份。' },
   { id: 'url', group: 'codec', name: 'URL 编解码', title: 'URL 编码与解码', icon: 'link', desc: '转换链接中的中文与特殊字符，并拆解查询参数，告别乱码。' },
   { id: 'text', group: 'text', name: '文本去重', title: '文本去重与空行清理', icon: 'filter', desc: '粘贴一批文本、IP 或 ID，一键去除重复项、首尾空格与空行，还可以排序。' },
   { id: 'gongwen', group: 'text', name: '汇报排版', title: '汇报文档格式排版', icon: 'gongwen', desc: '上传 Word（.docx）文档或粘贴文稿，统一 A4 版心、标题层级、仿宋/楷体/小标宋与表格样式，支持“一是”至“十是”加粗、Times 西文中文标点保护与未闭合引号检测。' },
@@ -54,6 +58,7 @@ const DEFAULTS = {
   diff: { view: 'merged', ignoreWhitespace: false, ignorePunct: false, ignoreCase: false, changedOnly: false },
   gongwen: { ...gw.DEFAULT_GONGWEN_OPTIONS },
   secret: { ...st.SECRET_DEFAULTS },
+  strings: {},
 };
 
 const SAMPLES = {
@@ -95,6 +100,8 @@ let notify = () => {};
 let gwLoadSeq = 0;
 // The values on screen, kept until the options change or 重新生成.
 const secretState = { values: [], signature: '', error: null, revealed: new Set() };
+// What is being typed is not saved, only kept while the page is open.
+const noteState = { revealed: new Set(), query: '', draft: { name: '', value: '' }, editing: null };
 // The picture being read; it is never saved.
 const qrState = { seq: 0, busy: false, name: '', url: '', codes: null, error: null, made: null };
 const gwState = {
@@ -169,6 +176,15 @@ function panes({ inputLabel, outputLabel, placeholder, outputTools = '', copy = 
 
 function controls(inner) {
   return '<div class="tool-controls">' + inner + '<span class="tool-controls-spacer"></span>' + smallButton('sample', '示例') + smallButton('clear', '清空') + '</div>';
+}
+
+// Spell checking stays off: Chrome's enhanced one sends what is typed to Google.
+function noteForm(draft, id = '') {
+  return '<form class="note-form" data-note-form="' + esc(id) + '" autocomplete="off">' +
+    '<input class="form-input" name="name" value="' + esc(draft.name) + '" maxlength="' + sn.NOTE_NAME_LIMIT + '" placeholder="名称或用途，例如 备份压缩包的解密密码" aria-label="名称或用途" autocomplete="off" spellcheck="false">' +
+    '<textarea class="form-textarea note-input" name="value" rows="' + (id ? 4 : 3) + '" placeholder="要记录的内容，可以多行" aria-label="要记录的内容" autocomplete="off" autocapitalize="off" spellcheck="false">\n' + esc(draft.value) + '</textarea>' +
+    '<div class="note-form-actions">' + (id ? '<button type="button" class="btn btn-secondary btn-small" data-cmd="note-cancel">取消</button>' : '') +
+    '<button type="submit" class="btn btn-primary btn-small">' + icon(id ? 'check' : 'plus', 14) + (id ? '保存' : '记录') + '</button></div></form>';
 }
 
 function bodyMarkup(id) {
@@ -280,6 +296,11 @@ function bodyMarkup(id) {
         '<span class="pane-meta">只保存在这台电脑的浏览器里，不会同步或上传</span>' + smallButton('secret-clear-history', '全部删除', 'trash') + '</span></div>' +
         '<div class="secret-list" data-secret-history></div></div>';
     }
+    case 'strings':
+      return noteForm(noteState.draft) +
+        '<div class="tool-pane secret-pane secret-history"><div class="pane-head"><span class="pane-title" data-note-count>已记录</span><span class="pane-tools">' +
+        '<input type="search" class="form-input note-search" data-note-query value="' + esc(noteState.query) + '" placeholder="搜索名称或内容" aria-label="搜索记录" autocomplete="off" spellcheck="false" hidden></span></div>' +
+        '<div class="secret-list" data-note-list></div></div>';
     case 'time':
       return '<div class="time-now" aria-label="当前时间">' +
         ['seconds', 'milliseconds', 'datetime'].map((key) => '<div class="now-item"><span class="now-label">' + ({ seconds: '当前秒级时间戳', milliseconds: '当前毫秒级时间戳', datetime: '当前时间' })[key] + '</span><code class="now-value" data-now="' + key + '"></code>' +
@@ -1005,6 +1026,10 @@ function run(root) {
     runSecret(view);
     return;
   }
+  if (id === 'strings') {
+    renderNotes(view);
+    return;
+  }
   const source = id === 'diff' ? { a: state.inputs['diff:a'] ?? '', b: state.inputs['diff:b'] ?? '' } : state.inputs[id] ?? '';
   const options = state.options[id];
   const output = view.querySelector('[data-output]');
@@ -1198,6 +1223,10 @@ function handleCommand(view, button) {
   const id = view.dataset.tool;
   if (id === 'secret') {
     handleSecretCommand(view, button);
+    return;
+  }
+  if (id === 'strings') {
+    handleNoteCommand(view, button);
     return;
   }
   if (id === 'qr' && handleQrCommand(view, button)) return;
@@ -1445,6 +1474,106 @@ async function handleSecretCommand(view, button) {
 }
 
 // ---------------------------------------------------------------------------
+// 字符串记录
+// ---------------------------------------------------------------------------
+
+// Read afresh each time, as other pages may have changed them; null when unreadable.
+function loadNotes() {
+  try { return sn.readNotes(localStorage.getItem(NOTES_KEY)); } catch { return null; }
+}
+
+/** Saves change(notes); says why and returns false when that is not possible. */
+function updateNotes(change) {
+  const notes = loadNotes();
+  if (!notes) { notify('读不出已有的记录，为免覆盖，这次没有保存'); return false; }
+  let next;
+  try { next = change(notes); } catch (error) { notify(error.message); return false; }
+  try {
+    if (next.length) localStorage.setItem(NOTES_KEY, JSON.stringify(next));
+    else localStorage.removeItem(NOTES_KEY);
+    return true;
+  } catch {
+    notify('没有保存：浏览器的本地存储已满或被禁止');
+    return false;
+  }
+}
+
+const noteName = (note) => note.name || '未命名';
+
+function renderNotes(view) {
+  const list = view.querySelector('[data-note-list]');
+  if (!list) return;
+  const notes = loadNotes();
+  const search = view.querySelector('[data-note-query]');
+  search.hidden = !noteState.query && (notes?.length ?? 0) < 5;
+  view.querySelector('[data-note-count]').textContent = notes?.length ? '已记录（' + notes.length + '）' : '已记录';
+  if (!notes?.length) {
+    list.innerHTML = '<div class="secret-empty">' + (notes ? '还没有记录，在上面填好后点“记录”' : '读不出已有的记录：浏览器禁止了本地存储，或者内容已损坏') + '</div>';
+    return;
+  }
+  const shown = sn.findNotes(notes, noteState.query);
+  if (!shown.length) { list.innerHTML = '<div class="secret-empty">没有找到匹配的记录</div>'; return; }
+  const when = (time) => new Date(time).toLocaleString('zh-CN', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const action = (cmd, note, label, iconName, extra = '') => '<button type="button" class="icon-button" data-cmd="' + cmd + '" data-id="' + esc(note.id) + '"' + extra + ' aria-label="' + label + esc(noteName(note)) + '" title="' + label + '">' + icon(iconName, 15) + '</button>';
+  list.innerHTML = shown.map((note) => {
+    if (noteState.editing?.id === note.id) return '<div class="secret-entry note-entry is-editing">' + noteForm(noteState.editing, note.id) + '</div>';
+    const revealed = noteState.revealed.has(note.id);
+    return '<div class="secret-entry note-entry"><div class="secret-entry-main"><span class="note-name' + (note.name ? '' : ' is-unnamed') + '">' + esc(noteName(note)) + '</span><span class="secret-actions">' +
+      action('note-reveal', note, revealed ? '隐藏' : '显示', revealed ? 'eye-off' : 'eye', ' aria-pressed="' + revealed + '"') +
+      action('note-copy', note, '复制', 'copy') + action('note-edit', note, '编辑', 'edit') + action('note-delete', note, '删除', 'trash') + '</span></div>' +
+      '<code class="secret-value note-value' + (revealed ? '' : ' is-masked') + '">' + esc(revealed ? note.value : st.maskSecret(note.value)) + '</code>' +
+      '<div class="secret-entry-meta"><span>' + [...note.value].length.toLocaleString('zh-CN') + ' 个字符</span><span>' + (note.editedAt ? '修改于 ' + when(note.editedAt) : '记录于 ' + when(note.createdAt)) + '</span></div></div>';
+  }).join('');
+}
+
+function submitNote(view, form) {
+  const fields = { name: form.elements.name.value, value: form.elements.value.value };
+  const id = form.dataset.noteForm;
+  const now = Date.now();
+  if (id) {
+    if (!updateNotes((notes) => sn.editNote(notes, id, fields, { now }))) return;
+    noteState.editing = null;
+  } else {
+    if (!updateNotes((notes) => sn.addNote(notes, fields, { id: st.generateUuid(), now }))) { form.elements.value.focus(); return; }
+    noteState.draft = { name: '', value: '' };
+    // The new one shows, whatever was searched for.
+    noteState.query = view.querySelector('[data-note-query]').value = '';
+    form.elements.name.value = form.elements.value.value = '';
+    form.elements.name.focus();
+  }
+  notify(id ? '已保存修改' : '已记录，只存在这台电脑');
+  renderNotes(view);
+}
+
+function handleNoteCommand(view, button) {
+  const { cmd, id } = button.dataset;
+  const refocus = (name) => view.querySelector('[data-cmd="' + name + '"][data-id="' + CSS.escape(id) + '"]')?.focus();
+  if (cmd === 'note-cancel') { noteState.editing = null; renderNotes(view); return; }
+  const note = loadNotes()?.find((item) => item.id === id);
+  if (!note) { renderNotes(view); return; }
+  switch (cmd) {
+    case 'note-reveal':
+      if (noteState.revealed.has(id)) noteState.revealed.delete(id); else noteState.revealed.add(id);
+      renderNotes(view);
+      refocus(cmd);
+      break;
+    case 'note-copy':
+      copyText(note.value);
+      break;
+    case 'note-edit':
+      noteState.editing = { id, name: note.name, value: note.value };
+      renderNotes(view);
+      view.querySelector('.note-entry.is-editing [name="value"]')?.focus();
+      break;
+    case 'note-delete':
+      if (!confirm('删除「' + noteName(note) + '」？删除后无法找回。')) break;
+      if (updateNotes((notes) => notes.filter((item) => item.id !== id))) noteState.revealed.delete(id);
+      renderNotes(view);
+      break;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 二维码
 // ---------------------------------------------------------------------------
 
@@ -1597,7 +1726,26 @@ let bound = false;
 function bindEvents() {
   if (bound) return;
   bound = true;
+  document.addEventListener('submit', (event) => {
+    const form = event.target.closest?.('.tools-view [data-note-form]');
+    if (!form) return;
+    event.preventDefault();
+    submitNote(form.closest('.tools-view'), form);
+  });
   document.addEventListener('input', (event) => {
+    const noteField = event.target.closest?.('.tools-view [data-note-form] [name]');
+    if (noteField) {
+      const id = noteField.form.dataset.noteForm;
+      const draft = id ? noteState.editing : noteState.draft;
+      if (draft) draft[noteField.name] = noteField.value;
+      return;
+    }
+    const noteQuery = event.target.closest?.('.tools-view [data-note-query]');
+    if (noteQuery) {
+      noteState.query = noteQuery.value;
+      renderNotes(noteQuery.closest('.tools-view'));
+      return;
+    }
     const gwArea = event.target.closest?.('.tools-view [data-gw-text]');
     if (gwArea) {
       if (event.isComposing) return;
@@ -1720,9 +1868,10 @@ function bindEvents() {
   });
   // Another tab saved or deleted a value.
   window.addEventListener('storage', (event) => {
-    if (event.key !== SECRETS_KEY) return;
     const view = currentView();
-    if (view?.dataset.tool === 'secret') renderSecretHistory(view);
+    if (event.key === SECRETS_KEY && view?.dataset.tool === 'secret') renderSecretHistory(view);
+    // Not under an edit in progress: saving it reads the list afresh anyway.
+    if (event.key === NOTES_KEY && view?.dataset.tool === 'strings' && !noteState.editing) renderNotes(view);
   });
   // `toggle` does not bubble, so listen in the capture phase.
   document.addEventListener('toggle', (event) => {

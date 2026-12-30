@@ -55,6 +55,7 @@ const paths = {
   bookmark: '<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1Z"/>',
   key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M16 7l3 3M14 9l2 2"/>',
   unlock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.8-1.3M12 15v2"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2"/>',
   ticket: '<path d="M3 7a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4Z"/><path d="M14 6v2m0 3v2m0 3v2"/>',
   fingerprint: '<path d="M5 16a14 14 0 0 0 1-5 6 6 0 0 1 12 0c0 3-.3 5.500-1 8M9 20a18 18 0 0 0 1.500-5M12 11c0 4-.8 7-2 10M15 11a3 3 0 0 0-6 0c0 1.500-.2 3-.6 4.300M14.800 14.500c-.2 2-.6 4-1.200 6M3.500 8a9 9 0 0 1 17 0"/>',
   binary: '<rect x="5" y="4" width="5" height="6" rx="1.500"/><rect x="14" y="14" width="5" height="6" rx="1.500"/><path d="M15 5l2-1v6m-2 0h4M6 15l2-1v6m-2 0h4"/>',
