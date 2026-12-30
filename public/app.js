@@ -10,6 +10,7 @@ import { markPersonalEdit } from './personal-sync.js';
 import { createUsageStore, recentSites, byUse } from './usage.js';
 import { addReadLater, pruneReadLater, readLaterLeft } from './read-later.js';
 import { dataIcon, DATA_ICON_LIMIT } from './state-model.js';
+import { NAV_ORDER_KEY, orderedPages, isDefaultOrder } from './nav-order.js';
 import { loadIcons, setIconFetcher, siteIconFetcher, serverIconFetcher } from './icon-store.js';
 
 initCompanion();
@@ -132,6 +133,8 @@ function setCompanionButton(shown) {
   try { localStorage.setItem(COMPANION_BUTTON_KEY, companionButton); } catch { /* Lasts while the page is open. */ }
 }
 window.addEventListener('storage', (event) => {
+  // The sidebar was rearranged in another tab.
+  if (event.key === NAV_ORDER_KEY) { refreshNavOrder(); return; }
   // 外观 changed in another tab or by 云同步: the choice shown in 设置 follows.
   if (event.key === 'litenav.theme' && view === 'settings') { render(); return; }
   if (event.key !== COMPANION_BUTTON_KEY) return;
@@ -201,17 +204,44 @@ function toggleNavCategories(button) {
   document.getElementById('nav-categories').hidden = !open;
 }
 
+const navPages = () => {
+  let saved = null;
+  try { saved = localStorage.getItem(NAV_ORDER_KEY); } catch { /* Storage blocked: the default order. */ }
+  return orderedPages(saved);
+};
+
+// Only the sidebar is drawn again: the page may hold text being typed.
+function refreshNavOrder() {
+  if (!config) return;
+  const sidebar = document.querySelector('.sidebar');
+  if (!sidebar) return;
+  const scroll = sidebar.querySelector('.sidebar-nav').scrollTop;
+  sidebar.outerHTML = sidebarMarkup();
+  document.querySelector('.sidebar-nav').scrollTop = scroll;
+  const reset = document.querySelector('[data-action="reset-nav-order"]');
+  if (reset) reset.disabled = isDefaultOrder(navPages());
+}
+
+function saveNavOrder(pages) {
+  try {
+    if (isDefaultOrder(pages)) localStorage.removeItem(NAV_ORDER_KEY);
+    else localStorage.setItem(NAV_ORDER_KEY, JSON.stringify(pages.map((page) => page.id)));
+  } catch { toast('无法保存顺序：浏览器禁止了本地存储'); return; }
+  refreshNavOrder();
+}
+
+function navPageMarkup(page) {
+  const count = page.id === 'later' ? readLaterEntries().length : page.id === 'trash' ? config.trash?.length : 0;
+  const active = view === page.id && !(page.id === 'home' && activeCategory);
+  return '<a href="#' + page.id + '" draggable="true" data-drag-kind="nav" data-resource="' + page.id + '" title="' + page.name + '（拖动或按 Alt + ↑ ↓ 调整顺序）" class="nav-item ' + (active ? 'active' : '') + '">' + icon(page.icon) + '<span>' + page.name + '</span>' + (count ? '<span class="nav-count">' + count + '</span>' : '') + '</a>';
+}
+
 function sidebarMarkup() {
   const categories = directoryCategories();
   const open = navCategoriesOpen(categories.length);
   return [
     '<aside class="sidebar"><a href="#home" class="brand" aria-label="轻航首页"><span class="brand-mark">' + icon('sparkles', 32) + '</span><span class="brand-name">轻航</span></a>',
-    '<nav class="sidebar-nav" aria-label="页面目录"><a href="#home" class="nav-item ' + (view === 'home' && !activeCategory ? 'active' : '') + '">' + icon('home') + '<span>常用</span></a>',
-    '<a href="#services" class="nav-item ' + (view === 'services' ? 'active' : '') + '">' + icon('server') + '<span>服务集</span></a>',
-    '<a href="#later" class="nav-item ' + (view === 'later' ? 'active' : '') + '">' + icon('bookmark') + '<span>稍后读</span>' + (readLaterEntries().length ? '<span class="nav-count">' + readLaterEntries().length + '</span>' : '') + '</a>',
-    '<a href="#tools" class="nav-item ' + (view === 'tools' ? 'active' : '') + '">' + icon('toolbox') + '<span>工具箱</span></a>',
-    '<a href="#archive" class="nav-item ' + (view === 'archive' ? 'active' : '') + '">' + icon('archive') + '<span>杂物库</span></a>',
-    '<a href="#trash" class="nav-item ' + (view === 'trash' ? 'active' : '') + '">' + icon('trash') + '<span>回收站</span>' + (config.trash?.length ? '<span class="nav-count">' + config.trash.length + '</span>' : '') + '</a>',
+    '<nav class="sidebar-nav" aria-label="页面目录">' + navPages().map(navPageMarkup).join(''),
     categories.length ? '<div class="nav-divider"></div><button type="button" class="nav-group-toggle" data-action="toggle-nav-categories" aria-expanded="' + open + '" aria-controls="nav-categories" title="' + (open ? '收起' : '展开') + '网址目录"><span class="nav-group-label">网址目录</span><span class="nav-group-count">' + categories.length + '</span>' + icon('chevron-right', 14) + '</button>' : '',
     '<div class="nav-group" id="nav-categories"' + (open ? '' : ' hidden') + '>' + categories.map((category) => '<a href="#category-' + encodeURIComponent(category.id) + '" draggable="true" data-drag-kind="category" data-resource="' + esc(category.id) + '" title="' + esc(category.name) + '（拖动调整分类顺序）" class="nav-item nav-sub-item ' + (view === 'home' && activeCategory === category.id ? 'active' : '') + '">' + icon(category.icon || 'folder', 17) + '<span>' + esc(category.name) + '</span></a>').join('') + '</div></nav>',
     '<div class="sidebar-bottom"><a href="#settings" class="nav-item ' + (view === 'settings' ? 'active' : '') + '">' + icon('settings') + '<span>设置</span></a></div></aside>',
@@ -462,6 +492,8 @@ function displaySettingsMarkup() {
     row('showCompanionButton', '显示角色按钮', '关闭后右下角的角色设置按钮不再显示，角色本身按原有设置继续显示；需要调整角色时重新打开这里。' + sharedHint('companion')) +
     row('showRecent', '显示最近使用', '首页列出最近打开过的网址（不含常用）：新打开的排在最前，已经在列的位置不变，放满后先收起用得最少的。打开记录只保存在这台电脑的浏览器里。') +
     row('sortFavoritesByUse', '常用按使用频率排序', '最近一段时间打开得越多越靠前（两周前的打开只算一半）；点“整理”时仍可拖动调整手动顺序。', false) +
+    '<div class="setting-switch setting-choice"><span class="setting-switch-copy"><span class="setting-switch-title">侧边栏顺序</span><span class="field-hint">直接拖动侧边栏里的“常用”“服务集”“稍后读”等就能调整上下顺序，只影响这台电脑。</span></span>' +
+    '<button type="button" class="btn btn-secondary" data-action="reset-nav-order"' + (isDefaultOrder(navPages()) ? ' disabled' : '') + '>恢复默认</button></div>' +
     '</div></section>';
 }
 
@@ -1199,6 +1231,7 @@ async function handleAction(button) {
       await mutate((state) => { state.trash = []; });
       toast('回收站已清空');
       break;
+    case 'reset-nav-order': saveNavOrder(orderedPages(null)); toast('侧边栏已恢复默认顺序'); break;
     case 'set-theme': {
       const next = button.dataset.themeChoice;
       if (next === globalThis.litenavTheme?.choice) break;
@@ -1372,6 +1405,17 @@ document.addEventListener('keydown', (event) => {
       if (searchQuery) { searchQuery = ''; event.target.value = ''; updateSearchResults(); }
       else event.target.blur();
     }
+    return;
+  }
+  if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && event.target.matches('[data-drag-kind="nav"]')) {
+    event.preventDefault();
+    const pages = navPages();
+    const index = pages.findIndex((page) => page.id === event.target.dataset.resource);
+    const next = index + (event.key === 'ArrowUp' ? -1 : 1);
+    if (!pages[next]) return;
+    [pages[index], pages[next]] = [pages[next], pages[index]];
+    saveNavOrder(pages);
+    document.querySelector('[data-drag-kind="nav"][data-resource="' + pages[next].id + '"]')?.focus();
     return;
   }
   const quickOpen = (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey) || (event.key.toLowerCase?.() === 'k' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey);
@@ -1636,6 +1680,12 @@ const halfPosition = (target, event) => {
 
 function findDropTarget(event) {
   const { kind } = dragged;
+  if (kind === 'nav') {
+    const item = event.target.closest('[data-drag-kind="nav"]');
+    if (!item || item.dataset.resource === dragged.id) return null;
+    const position = halfPosition(item, event);
+    return { mark: item, markClass: 'drop-' + position, targetId: item.dataset.resource, position };
+  }
   if (kind === 'category') {
     const item = event.target.closest('[data-drag-kind="category"]');
     if (item) {
@@ -1751,6 +1801,11 @@ document.addEventListener('drop', async (event) => {
   source.element.classList.remove('dragging');
   if (!target) return;
   event.preventDefault();
+  if (source.kind === 'nav') {
+    const pages = navPages();
+    saveNavOrder(placeItem(pages, pages.find((page) => page.id === source.id), target.targetId, target.position));
+    return;
+  }
   let message = '';
   try {
     await mutate((state) => { message = applyDrop(state, source, target) || ''; });
