@@ -1112,7 +1112,7 @@ def icon_hosts(state: dict) -> set[str]:
 
 
 def picture_type(data: bytes) -> str:
-    """A raster picture's type from its first bytes, "svg", or "" when it is no picture."""
+    """A picture's type from its first bytes, or "" when it is no picture."""
     if data.startswith(b"\x89PNG"):
         return "image/png"
     if data.startswith(b"\x00\x00\x01\x00"):
@@ -1124,12 +1124,12 @@ def picture_type(data: bytes) -> str:
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "image/webp"
     head = data[:512].decode("utf-8", "replace").lower()
-    return "svg" if "<svg" in head and "<html" not in head else ""
+    return "image/svg+xml" if "<svg" in head and "<html" not in head else ""
 
 
 def fetch_icon(url: str, timeout: float = 6) -> tuple[str, str, bytes]:
     """A site icon's picture for the page to keep: ("ok", type, bytes); "gone"
-    when the site has no such picture; "skip" to leave it to the browser: SVG,
+    when the site has no such picture; "skip" to leave it to the browser:
     oversized pictures, kinds not known here, and sites that turn this server
     away but may well answer the browser; "unreachable" to ask again later."""
     request = Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; LiteNav/1.0)", "Accept": "image/*"})
@@ -1147,8 +1147,6 @@ def fetch_icon(url: str, timeout: float = 6) -> tuple[str, str, bytes]:
     if len(data) > ICON_LIMIT:
         return "skip", "", b""
     mime = picture_type(data)
-    if mime == "svg":
-        return "skip", "", b""
     if not mime:
         # AVIF, BMP, an SVG behind a long comment; but not a page sent as a picture.
         page = re.search(rb"<html|<!doctype html", data[:512], re.I)

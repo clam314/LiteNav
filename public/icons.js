@@ -143,7 +143,12 @@ export function brandIcon(slug, name = '', className = '', siteUrl = '') {
   for (const [index, address] of chain.entries()) {
     if (/^https?:\/\//i.test(address)) {
       wantIcon(address);
-      if (keptIcon(address)) { src = keptIcon(address); break; }
+      if (keptIcon(address)) {
+        src = keptIcon(address);
+        // An SVG is known by its opening only and may still not draw.
+        if (src.startsWith('data:')) next = chain[index + 1] || '';
+        break;
+      }
       if (goneIcon(address)) continue;
     }
     src = address;
@@ -164,8 +169,10 @@ if (typeof document !== 'undefined') {
   document.addEventListener('error', (event) => {
     const target = event.target;
     if (target?.tagName !== 'IMG' || !target.classList.contains('brand-icon')) return;
-    if (target.getAttribute('src') === '/icons/link.svg') return;
+    const shown = target.getAttribute('src');
+    if (shown === '/icons/link.svg') return;
     const next = target.dataset.siteIcon || target.dataset.browserIcon || '/icons/link.svg';
+    for (const address of [shown, next]) if (/^https?:\/\//i.test(address)) wantIcon(address, { failed: address === shown });
     if (next === target.dataset.siteIcon) delete target.dataset.siteIcon;
     else delete target.dataset.browserIcon;
     target.src = next;

@@ -1032,7 +1032,8 @@ class IconCase(DataFixture):
     def test_fetch_icon_states(self):
         self.assertEqual(server.fetch_icon(self.site_base + "/icon.png"), ("ok", "image/png", PNG))
         self.assertEqual(server.fetch_icon(self.site_base + "/favicon.ico")[:2], ("ok", "image/x-icon"))
-        for path, expected in (("/logo.svg", "skip"), ("/big.png", "skip"), ("/spa", "gone"), ("/missing", "gone"), ("/busy", "unreachable"),
+        self.assertEqual(server.fetch_icon(self.site_base + "/logo.svg")[:2], ("ok", "image/svg+xml"))
+        for path, expected in (("/big.png", "skip"), ("/spa", "gone"), ("/missing", "gone"), ("/busy", "unreachable"),
                                ("/refused.png", "skip"), ("/icon.avif", "skip"), ("/page.png", "gone")):
             with self.subTest(path=path):
                 self.assertEqual(server.fetch_icon(self.site_base + path)[0], expected)
@@ -1046,7 +1047,11 @@ class IconCase(DataFixture):
             self.assertEqual(response.headers["Content-Type"], "image/png")
             self.assertIn("sandbox", response.headers["Content-Security-Policy"])
         self.assertEqual(json.loads(self.icon(self.site_base + "/missing")[1])["icon"], "gone")
-        self.assertEqual(json.loads(self.icon(self.site_base + "/logo.svg")[1])["icon"], "skip")
+        # Opened on its own, an SVG from another site must not run as a page of LiteNav.
+        with urlopen(self.base + "/api/icon?url=" + quote(self.site_base + "/logo.svg", safe=""), timeout=2) as response:
+            self.assertEqual(response.headers["Content-Type"], "image/svg+xml")
+            self.assertEqual(response.headers["Content-Security-Policy"], "default-src 'none'; sandbox")
+        self.assertEqual(json.loads(self.icon(self.site_base + "/big.png")[1])["icon"], "skip")
         self.assertEqual(self.icon(self.site_base + "/busy")[0], 502)
         # Not a saved site's host: the server is no open proxy.
         self.assertEqual(self.icon("http://localhost:%d/icon.png" % self.site.server_port)[0], 403)
