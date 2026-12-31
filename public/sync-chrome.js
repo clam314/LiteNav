@@ -6,6 +6,11 @@
 // under keys of their own (ln.<generation>.<n>) and a meta item names the
 // current generation and its hash: another device that has received the meta
 // before all of its chunks waits for them instead of reading a mix.
+//
+// Chrome syncs item by item: when two devices write at once, the meta of one
+// can end up beside what the other removed. So no two writes share a
+// generation, and chunks no meta here names yet are left alone for a while.
+// Should a copy lose its chunks all the same, sync-engine.js writes a new one.
 export const META_KEY = 'ln.meta';
 // 外观 and 角色陪伴 (sync-scope.js) travel in an item of their own, outside the
 // ln. keys: builds from before them rewrite the document without the field,
@@ -19,10 +24,20 @@ const CHUNK_CHARS = 7000;
 // chrome.storage.sync.QUOTA_BYTES is 102400; leave room for the meta and keys.
 export const SYNC_LIMIT_BYTES = 96 * 1024;
 const QUOTA_BYTES = 102400;
+// How long chunks that no meta names are taken for a copy still arriving.
+const ARRIVING_MS = 10 * 60 * 1000;
 // What items take of that quota: each key and its value as JSON.
 const storedBytes = (items) => new TextEncoder().encode(Object.entries(items).map(([key, value]) => key + JSON.stringify(value)).join('')).length;
 
 export class SyncQuotaError extends Error {}
+
+// <hash>-<when written>-<random>. Builds before this used the hash alone.
+const generationOf = (hash, writtenAt) => hash.slice(0, 12) + '-' + (Date.parse(writtenAt) || Date.now()).toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+const generationIn = (key) => key.slice(PREFIX.length, key.lastIndexOf('.'));
+const mayBeArriving = (generation, writtenAt) => {
+  const time = parseInt(generation.split('-')[1], 36);
+  return Number.isFinite(time) && time > (Date.parse(writtenAt) || Date.now()) - ARRIVING_MS;
+};
 
 async function pipe(bytes, stream) {
   const response = new Response(new Blob([bytes]).stream().pipeThrough(stream));
@@ -48,7 +63,7 @@ export async function encodeDocument(document) {
   const packed = toBase64(await pipe(new TextEncoder().encode(json), new CompressionStream('gzip')));
   const chunks = [];
   for (let index = 0; index < packed.length; index += CHUNK_CHARS) chunks.push(packed.slice(index, index + CHUNK_CHARS));
-  return { hash, generation: hash.slice(0, 12), chunks, bytes: packed.length, rawBytes: json.length };
+  return { hash, chunks, bytes: packed.length, rawBytes: json.length };
 }
 
 export async function decodeDocument(chunks, hash) {
@@ -63,27 +78,30 @@ export function createChromeSyncChannel({ area }) {
     id: 'chrome',
 
     // null when nothing was synced yet; { incomplete: true } while chunks are
-    // still arriving from another device.
+    // still arriving from another device, or were lost.
     async read() {
       const items = await area.get(null);
       const meta = items[META_KEY];
       if (!meta || typeof meta !== 'object') return null;
+      const synced = items[PERSONAL_SYNC_KEY];
+      const personal = synced && typeof synced === 'object' && !Array.isArray(synced) ? synced : null;
+      const about = { hash: meta.hash, editedAt: meta.editedAt || null, writtenAt: meta.writtenAt || null, deviceId: meta.deviceId || null, seen: meta.seen || null, bytes: meta.bytes || 0,
+        // Copies written before the field: their editedAt says the same.
+        configEditedAt: 'configEditedAt' in meta ? meta.configEditedAt : meta.editedAt || null };
+      const incomplete = { incomplete: true, generation: String(meta.generation), personal, ...about };
       const chunks = [];
       for (let index = 0; index < meta.chunks; index += 1) {
         const chunk = items[PREFIX + meta.generation + '.' + index];
-        if (typeof chunk !== 'string') return { incomplete: true, meta };
+        if (typeof chunk !== 'string') return incomplete;
         chunks.push(chunk);
       }
       let document;
       try { document = await decodeDocument(chunks, meta.hash); }
-      catch { return { incomplete: true, meta }; }
-      if (!document) return { incomplete: true, meta };
-      const personal = items[PERSONAL_SYNC_KEY];
-      if (personal && typeof personal === 'object' && !Array.isArray(personal)) document.personal = personal;
+      catch { return incomplete; }
+      if (!document) return incomplete;
+      if (personal) document.personal = personal;
       else delete document.personal;
-      return { document, hash: meta.hash, editedAt: meta.editedAt || null, writtenAt: meta.writtenAt || null, deviceId: meta.deviceId || null, seen: meta.seen || null, bytes: meta.bytes || 0,
-        // Copies written before the field: their editedAt says the same.
-        configEditedAt: 'configEditedAt' in meta ? meta.configEditedAt : meta.editedAt || null };
+      return { document, ...about };
     },
 
     async write(fullDocument, { editedAt, configEditedAt = editedAt ?? null, deviceId, writtenAt = new Date().toISOString(), seen } = {}) {
@@ -95,9 +113,10 @@ export function createChromeSyncChannel({ area }) {
       if (encoded.bytes + (sendPersonal ? personalBytes : 0) > SYNC_LIMIT_BYTES) {
         throw new SyncQuotaError('配置压缩后约 ' + Math.ceil(encoded.bytes / 1024) + ' KB，超过 Chrome 同步的容量（约 ' + Math.floor(SYNC_LIMIT_BYTES / 1024) + ' KB）');
       }
-      const meta = { version: 1, generation: encoded.generation, chunks: encoded.chunks.length, hash: encoded.hash, bytes: encoded.bytes, editedAt, configEditedAt, writtenAt, deviceId, ...(seen ? { seen } : {}) };
+      const generation = generationOf(encoded.hash, writtenAt);
+      const meta = { version: 1, generation, chunks: encoded.chunks.length, hash: encoded.hash, bytes: encoded.bytes, editedAt, configEditedAt, writtenAt, deviceId, ...(seen ? { seen } : {}) };
       const items = { [META_KEY]: meta };
-      encoded.chunks.forEach((chunk, index) => { items[PREFIX + encoded.generation + '.' + index] = chunk; });
+      encoded.chunks.forEach((chunk, index) => { items[PREFIX + generation + '.' + index] = chunk; });
       const current = await area.get(null);
       const existing = Object.keys(current);
       // Rewritten only when it changed: each write counts against the quota.
@@ -106,11 +125,14 @@ export function createChromeSyncChannel({ area }) {
       const stale = existing.filter((key) => key.startsWith(PREFIX) && key !== META_KEY && !(key in items));
       if (storedBytes({ ...current, ...items }) <= QUOTA_BYTES) {
         // The new version in one write, then the old chunks go: if the write
-        // fails, the old version is still whole. Chunks left over go next time.
+        // fails, the old version is still whole. Chunks left over go next time,
+        // and so do those of a copy whose meta may not have arrived yet.
+        const replaced = current[META_KEY]?.generation;
+        const done = stale.filter((key) => generationIn(key) === replaced || !mayBeArriving(generationIn(key), writtenAt));
         await area.set(items);
-        if (stale.length) await area.remove(stale).catch(() => {});
+        if (done.length) await area.remove(done).catch(() => {});
       } else {
-        // No room for both. A failed write puts the old chunks back: a meta
+        // No room for them all. A failed write puts the old chunks back: a meta
         // without its chunks would keep every device waiting for them.
         await area.remove(stale);
         try { await area.set(items); }

@@ -29,6 +29,19 @@ const joinSeen = (a, b) => {
 // just to add them: it would drop them, and the two would never agree.
 const upToDate = (document, remote) => remote.deleted ? sameDocument(document, remote) : sameDocument(withoutMarks(document), withoutMarks(remote));
 
+// A copy on the channel without all its chunks is usually still arriving. After
+// this long it is taken for lost (Chrome syncs item by item, and two devices
+// writing at once can leave a meta whose chunks are gone), and written again:
+// otherwise every device would wait for it for good.
+export const WAIT_MS = 2 * 60 * 1000;
+
+// Since when this device has been missing parts of that copy.
+const waitingFor = (meta, remote, now) => {
+  const { waiting } = meta;
+  return waiting?.generation === remote.generation && waiting.since <= now.toISOString() ? waiting : { generation: remote.generation, since: now.toISOString() };
+};
+const waitedEnough = (waiting, now) => now.getTime() - Date.parse(waiting.since) >= WAIT_MS;
+
 const summary = (document) => ({ links: document?.links?.length || 0, categories: document?.categories?.length || 0 });
 
 // channel is a fixed channel (tests); channelFor(provider) picks one by the
@@ -105,10 +118,26 @@ export function createSyncEngine({ store, channel, channelFor, area, personal = 
     const scope = normalizeScope(meta.scope);
     const excluded = excludedSections(scope);
     const joining = (meta.joining || []).filter((key) => DOCUMENT_SECTIONS.includes(key) && scope[key]);
-    const remote = await channel.read();
-    if (remote?.incomplete) return writeMeta({ ...meta, state: 'waiting' });
+    let remote = await channel.read();
+    // lost: a copy whose chunks are not coming any more, to be replaced.
+    let lost = null;
+    if (remote?.incomplete) {
+      const waiting = waitingFor(meta, remote, now());
+      if (!waitedEnough(waiting, now())) return writeMeta({ ...meta, waiting, state: 'waiting' });
+      lost = remote;
+      // The very copy last synced here: its content is still known. Any other
+      // is not, and this device's own takes its place. That one does not say it
+      // was made from the lost copy (seen), so the device that wrote the lost
+      // one merges its changes in again.
+      const { incomplete: _incomplete, personal: channelPersonal, ...about } = remote;
+      const { personal: _personal, ...known } = meta.base || {};
+      remote = meta.base && meta.hash && meta.hash === lost.hash ? { ...about, document: { ...known, ...(channelPersonal ? { personal: channelPersonal } : {}) } } : null;
+    }
     const deviceId = meta.deviceId || newDeviceId();
     const remoteEdited = remoteConfigEdited(remote);
+    // A device nobody edited anything on still has what it last synced, and
+    // that counts as edited when the lost copy was: no later than either.
+    const restored = lost && !remote && meta.base && lost.configEditedAt ? [lost.configEditedAt, meta.lastSyncedAt || lost.configEditedAt].sort()[0] : null;
     let pushed = null;
     let conflicts = 0;
     let holding = false;
@@ -126,7 +155,7 @@ export function createSyncEngine({ store, channel, channelFor, area, personal = 
       // Nothing synced yet and nothing of its own: a browser shares nothing.
       // Another device's copy may still be on its way (Chrome account sync
       // takes a while), and its starter sites must not get there first.
-      if (!remote && !ownData) { holding = true; return {}; }
+      if (!remote && !ownData && !restored) { holding = true; return {}; }
       // A browser that only has the starter sites takes the synced copy as it
       // is: merging would bring back starter sites deleted elsewhere.
       if (remote && mode === 'merge' && !ownData && !meta.base) mode = 'remote';
@@ -163,7 +192,7 @@ export function createSyncEngine({ store, channel, channelFor, area, personal = 
       channelCopy = syncDocumentOf(merged);
       // Stored here: the merge, with this computer's own copy of what it leaves out.
       const config = takeSections(channelCopy, own, excluded);
-      pushed = { editedAt: latest(local.editedAt, remote?.editedAt), configEditedAt: latest(local.editedAt, remoteEdited) };
+      pushed = { editedAt: latest(local.editedAt, remote?.editedAt, restored), configEditedAt: latest(local.editedAt, remoteEdited, restored) };
       if (sameDocument(config, own)) return {};
       // Replacing this copy wholesale is always backed up first.
       // The device that deleted a site already put it in 回收站, or emptied
@@ -171,16 +200,17 @@ export function createSyncEngine({ store, channel, channelFor, area, personal = 
       const recordRemoved = Boolean(remote) && !Array.isArray(remote.document.trash);
       return { document: config, options: { origin: 'sync', backupAs: mode === 'remote' ? 'sync' : null, trash: { keepPrevious: false, recordRemoved } } };
     });
+    if (holding && lost) return writeMeta({ ...meta, enabled: true, deviceId, waiting: waitingFor(meta, lost, now()), state: 'waiting' });
     if (holding) {
-      return writeMeta({ ...meta, enabled: true, deviceId, state: 'empty', lastSyncedAt: now().toISOString(), lastError: null, conflicts: 0, remote: null });
+      return writeMeta({ ...meta, enabled: true, deviceId, state: 'empty', waiting: null, lastSyncedAt: now().toISOString(), lastError: null, conflicts: 0, remote: null });
     }
     // The stored copy is the cleaned one; send exactly that.
     // trash goes out even when empty: a server keeps the 回收站 a save leaves out.
     // Companion preferences belong to each computer. The ones builds before that
     // shared stay on the channel as they are, for devices still on such a build.
     // Sections left out go back as the channel had them.
-    const document = { ...takeSections(syncDocumentOf(record), channelCopy, excluded), prefs: remote?.document.prefs ?? null };
-    const personalField = await syncPersonal(scope, remote, meta.base?.personal);
+    const document = { ...takeSections(syncDocumentOf(record), channelCopy, excluded), prefs: (lost && !remote ? meta.base?.prefs : remote?.document.prefs) ?? null };
+    const personalField = await syncPersonal(scope, remote, lost ? lost.personal : meta.base?.personal);
     if (Object.keys(personalField).length) document.personal = personalField;
     let bytes = meta.bytes || remote?.bytes || 0;
     let writer = remote ? { thisDevice: Boolean(remote.deviceId) && remote.deviceId === deviceId, writtenAt: remote.writtenAt || null } : null;
@@ -189,16 +219,19 @@ export function createSyncEngine({ store, channel, channelFor, area, personal = 
     // device writes again without having seen them.
     let { count = 0, fork = null } = meta;
     let seen = remote?.seen || null;
-    if (!writer?.thisDevice) fork = null;
-    if (!remote || !upToDate(document, remote.document)) {
+    let hash = remote?.hash || null;
+    // The device that wrote a lost copy made it from the one before.
+    if (lost && !remote) fork ||= meta.base || null;
+    else if (!writer?.thisDevice) fork = null;
+    if (!remote || lost || !upToDate(document, remote.document)) {
       const writtenAt = now().toISOString();
       fork ||= remote?.document || null;
-      count = Math.max(count, remote?.seen?.[deviceId] || 0) + 1;
+      count = Math.max(count, (remote || lost)?.seen?.[deviceId] || 0) + 1;
       seen = { ...joinSeen(meta.seen, remote?.seen), [deviceId]: count };
-      ({ bytes } = await channel.write(document, { editedAt: pushed.editedAt, configEditedAt: pushed.configEditedAt, deviceId, writtenAt, seen }));
+      ({ bytes, hash = null } = await channel.write(document, { editedAt: pushed.editedAt, configEditedAt: pushed.configEditedAt, deviceId, writtenAt, seen }));
       writer = { thisDevice: true, writtenAt };
     }
-    return writeMeta({ ...meta, enabled: true, deviceId, base: document, fork, seen, count, pendingMode: null, joining: [], state: 'idle', lastSyncedAt: now().toISOString(), lastError: null, conflicts, bytes, remote: writer });
+    return writeMeta({ ...meta, enabled: true, deviceId, base: document, hash, fork, seen, count, pendingMode: null, joining: [], waiting: null, state: 'idle', lastSyncedAt: now().toISOString(), lastError: null, conflicts, bytes, remote: writer });
   }
 
   // A server refuses a write when its copy changed after the read (409):
@@ -228,7 +261,15 @@ export function createSyncEngine({ store, channel, channelFor, area, personal = 
     async inspect(provider = 'chrome') {
       const remote = await (await channelOf(provider)).read();
       if (!remote) return { remote: null };
-      if (remote.incomplete) return { remote: { incomplete: true } };
+      if (remote.incomplete) {
+        // Lost rather than arriving: turning sync on replaces it (runOnce).
+        return withLock(async () => {
+          const meta = await readMeta();
+          const waiting = waitingFor(meta, remote, now());
+          if (waiting !== meta.waiting) await writeMeta({ ...meta, waiting });
+          return { remote: waitedEnough(waiting, now()) ? null : { incomplete: true } };
+        });
+      }
       const record = await store.record();
       const local = syncDocumentOf(record);
       // editedAt is the configuration's: whether either side has data of its own to choose from.
