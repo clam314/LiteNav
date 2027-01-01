@@ -1,7 +1,7 @@
 {
- "generatedAt": "2026-12-18T06:02:33+00:00",
- "source": "Brown-Dust-2-Asset@32fe9481f230",
- "commit": "32fe9481f230",
+ "generatedAt": "2027-01-01T07:46:44+00:00",
+ "source": "Brown-Dust-2-Asset@db6fb644a329",
+ "commit": "db6fb644a329",
  "characters": [
   {
    "id": "0001",
@@ -952,6 +952,16 @@
      ]
     },
     {
+     "label": "服装 83",
+     "idle": {
+      "skeleton": "spine/char/char003383/char003383.skel",
+      "atlas": "spine/char/char003383/char003383.atlas",
+      "runtime": "4.2"
+     },
+     "cutscene": null,
+     "bg": null
+    },
+    {
      "label": "幸运比基尼",
      "idle": {
       "skeleton": "spine/char/char003392/char003392.skel",
@@ -961,6 +971,20 @@
      "cutscene": {
       "skeleton": "spine/cutscenes/cutscene_char003392/cutscene_char003392.skel",
       "atlas": "spine/cutscenes/cutscene_char003392/cutscene_char003392.atlas",
+      "runtime": "4.2"
+     },
+     "bg": null
+    },
+    {
+     "label": "缱绻旧忆",
+     "idle": {
+      "skeleton": "spine/char/char003393/char003393.skel",
+      "atlas": "spine/char/char003393/char003393.atlas",
+      "runtime": "4.2"
+     },
+     "cutscene": {
+      "skeleton": "spine/cutscenes/cutscene_char003393/cutscene_char003393.skel",
+      "atlas": "spine/cutscenes/cutscene_char003393/cutscene_char003393.atlas",
       "runtime": "4.2"
      },
      "bg": null
@@ -1478,7 +1502,11 @@
       "atlas": "spine/char/char004292/char004292.atlas",
       "runtime": "4.2"
      },
-     "cutscene": null,
+     "cutscene": {
+      "skeleton": "spine/cutscenes/cutscene_char004292/cutscene_char004292.skel",
+      "atlas": "spine/cutscenes/cutscene_char004292/cutscene_char004292.atlas",
+      "runtime": "4.2"
+     },
      "bg": null
     }
    ]
@@ -2036,6 +2064,16 @@
       "runtime": "4.2"
      },
      "bg": null
+    },
+    {
+     "label": "服装 03",
+     "idle": {
+      "skeleton": "spine/char/char060603/char060603.skel",
+      "atlas": "spine/char/char060603/char060603.atlas",
+      "runtime": "4.2"
+     },
+     "cutscene": null,
+     "bg": null
     }
    ]
   },
@@ -2092,6 +2130,20 @@
       "bg/060706_1.png",
       "bg/060706_2.png"
      ]
+    },
+    {
+     "label": "巡逻战甲",
+     "idle": {
+      "skeleton": "spine/char/char060707/char060707.skel",
+      "atlas": "spine/char/char060707/char060707.atlas",
+      "runtime": "4.2"
+     },
+     "cutscene": {
+      "skeleton": "spine/cutscenes/cutscene_char060707/cutscene_char060707.skel",
+      "atlas": "spine/cutscenes/cutscene_char060707/cutscene_char060707.atlas",
+      "runtime": "4.2"
+     },
+     "bg": null
     }
    ]
   },
@@ -2900,6 +2952,16 @@
       "runtime": "4.2"
      },
      "bg": null
+    },
+    {
+     "label": "服装 93",
+     "idle": {
+      "skeleton": "spine/char/char067393/char067393.skel",
+      "atlas": "spine/char/char067393/char067393.atlas",
+      "runtime": "4.2"
+     },
+     "cutscene": null,
+     "bg": null
     }
    ]
   },
@@ -3249,7 +3311,25 @@
       "atlas": "spine/char/char068002/char068002.atlas",
       "runtime": "4.2"
      },
-     "cutscene": null,
+     "cutscene": {
+      "skeleton": "spine/cutscenes/cutscene_char068002/cutscene_char068002.skel",
+      "atlas": "spine/cutscenes/cutscene_char068002/cutscene_char068002.atlas",
+      "runtime": "4.2"
+     },
+     "bg": null
+    },
+    {
+     "label": "王牌猎人",
+     "idle": {
+      "skeleton": "spine/char/char068092/char068092.skel",
+      "atlas": "spine/char/char068092/char068092.atlas",
+      "runtime": "4.2"
+     },
+     "cutscene": {
+      "skeleton": "spine/cutscenes/cutscene_char068092/cutscene_char068092.skel",
+      "atlas": "spine/cutscenes/cutscene_char068092/cutscene_char068092.atlas",
+      "runtime": "4.2"
+     },
      "bg": null
     }
    ]
@@ -3714,5 +3794,5 @@
    ]
   }
  ],
- "names": "bruhnn/BD2ModManager@4c65b547284f"
+ "names": "bruhnn/BD2ModManager@cbdc55148589"
 }
